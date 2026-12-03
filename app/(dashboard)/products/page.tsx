@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { supabase } from "@/lib/supabase/client";
+import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -57,7 +57,7 @@ export default function ProductsPage() {
 
   const fetchData = useCallback(async () => {
     setError(null);
-    const { data, error: fetchError } = await supabase
+    const { data, error: fetchError } = await createClient()
       .from("products")
       .select("id, name, category, selling_price, unit_cost, is_active, product_ingredients(count)")
       .order("name");
@@ -132,8 +132,8 @@ export default function ProductsPage() {
     };
 
     const { error: saveError } = editing
-      ? await supabase.from("products").update(payload).eq("id", editing.id)
-      : await supabase.from("products").insert(payload);
+      ? await createClient().from("products").update(payload).eq("id", editing.id)
+      : await createClient().from("products").insert(payload);
 
     if (saveError) {
       toast.error("Could not save product", { description: saveError.message });
@@ -156,7 +156,7 @@ export default function ProductsPage() {
     }
     if (!confirm(`Delete "${product.name}"?`)) return;
 
-    const { error: deleteError } = await supabase
+    const { error: deleteError } = await createClient()
       .from("products")
       .delete()
       .eq("id", product.id);
@@ -169,7 +169,7 @@ export default function ProductsPage() {
   }
 
   async function handleToggleActive(product: Product) {
-    const { error: toggleError } = await supabase
+    const { error: toggleError } = await createClient()
       .from("products")
       .update({ is_active: !product.is_active })
       .eq("id", product.id);

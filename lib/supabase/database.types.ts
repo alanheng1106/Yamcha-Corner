@@ -69,23 +69,17 @@ export interface Database {
         Relationships: []
       }
       products: {
+        // Contract (Person 3) columns. The team migration currently uses a
+        // different shape (category_id, cost_price, sell_price, ...) — the two
+        // sets are unioned here until the schema is aligned in the shared DB.
         Row: {
           id: string
           name: string
-          category_id: string | null
-          unit: ProductUnit
-          cost_price: number
-          sell_price: number
-          current_stock: number
-          low_stock_threshold: number
-          expiry_date: string | null
+          category: string | null
+          selling_price: number
+          unit_cost: number
           is_active: boolean
           created_at: string
-          updated_at: string
-        }
-        Insert: {
-          id?: string
-          name: string
           category_id?: string | null
           unit?: ProductUnit
           cost_price?: number
@@ -93,13 +87,33 @@ export interface Database {
           current_stock?: number
           low_stock_threshold?: number
           expiry_date?: string | null
+          updated_at?: string
+        }
+        Insert: {
+          id?: string
+          name: string
+          category?: string | null
+          selling_price?: number
+          unit_cost?: number
           is_active?: boolean
           created_at?: string
+          category_id?: string | null
+          unit?: ProductUnit
+          cost_price?: number
+          sell_price?: number
+          current_stock?: number
+          low_stock_threshold?: number
+          expiry_date?: string | null
           updated_at?: string
         }
         Update: {
           id?: string
           name?: string
+          category?: string | null
+          selling_price?: number
+          unit_cost?: number
+          is_active?: boolean
+          created_at?: string
           category_id?: string | null
           unit?: ProductUnit
           cost_price?: number
@@ -107,8 +121,6 @@ export interface Database {
           current_stock?: number
           low_stock_threshold?: number
           expiry_date?: string | null
-          is_active?: boolean
-          created_at?: string
           updated_at?: string
         }
         Relationships: [
@@ -335,9 +347,297 @@ export interface Database {
           },
         ]
       }
+      // ==== Person 3 contract tables ====
+      regions: {
+        Row: {
+          id: string
+          name: string
+          state: string
+          population: number | null
+          avg_income_level: string | null
+          lat: number | null
+          lng: number | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          name: string
+          state: string
+          population?: number | null
+          avg_income_level?: string | null
+          lat?: number | null
+          lng?: number | null
+          created_at?: string
+        }
+        Update: {
+          [key: string]: string | number | null | undefined
+        }
+        Relationships: []
+      }
+      branches: {
+        Row: {
+          id: string
+          name: string
+          region_id: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          name: string
+          region_id?: string | null
+          created_at?: string
+        }
+        Update: {
+          [key: string]: string | null | undefined
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'branches_region_id_fkey'
+            columns: ['region_id']
+            isOneToOne: false
+            referencedRelation: 'regions'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      suppliers: {
+        Row: {
+          id: string
+          name: string
+          email: string | null
+          phone: string | null
+          payment_terms_days: number
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          name: string
+          email?: string | null
+          phone?: string | null
+          payment_terms_days?: number
+          created_at?: string
+        }
+        Update: {
+          [key: string]: string | number | null | undefined
+        }
+        Relationships: []
+      }
+      ingredients: {
+        Row: {
+          id: string
+          name: string
+          unit: string
+          supplier_id: string | null
+          cost_per_unit: number
+          expiry_date: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          name: string
+          unit: string
+          supplier_id?: string | null
+          cost_per_unit?: number
+          expiry_date?: string | null
+          created_at?: string
+        }
+        Update: {
+          [key: string]: string | number | null | undefined
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'ingredients_supplier_id_fkey'
+            columns: ['supplier_id']
+            isOneToOne: false
+            referencedRelation: 'suppliers'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      product_ingredients: {
+        Row: {
+          product_id: string
+          ingredient_id: string
+          qty_per_unit: number
+          created_at: string
+        }
+        Insert: {
+          product_id: string
+          ingredient_id: string
+          qty_per_unit?: number
+          created_at?: string
+        }
+        Update: {
+          [key: string]: string | number | undefined
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'product_ingredients_product_id_fkey'
+            columns: ['product_id']
+            isOneToOne: false
+            referencedRelation: 'products'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'product_ingredients_ingredient_id_fkey'
+            columns: ['ingredient_id']
+            isOneToOne: false
+            referencedRelation: 'ingredients'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      inventory: {
+        Row: {
+          id: string
+          ingredient_id: string
+          branch_id: string
+          quantity: number
+          reorder_level: number
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          ingredient_id: string
+          branch_id: string
+          quantity?: number
+          reorder_level?: number
+          updated_at?: string
+        }
+        Update: {
+          [key: string]: string | number | undefined
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'inventory_ingredient_id_fkey'
+            columns: ['ingredient_id']
+            isOneToOne: false
+            referencedRelation: 'ingredients'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'inventory_branch_id_fkey'
+            columns: ['branch_id']
+            isOneToOne: false
+            referencedRelation: 'branches'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      food_waste_records: {
+        Row: {
+          id: string
+          branch_id: string
+          product_id: string | null
+          ingredient_id: string | null
+          waste_date: string
+          quantity: number
+          unit: string
+          estimated_cost: number
+          reason: string
+          data_source: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          branch_id: string
+          product_id?: string | null
+          ingredient_id?: string | null
+          waste_date?: string
+          quantity: number
+          unit: string
+          estimated_cost?: number
+          reason?: string
+          data_source?: string
+          created_at?: string
+        }
+        Update: {
+          [key: string]: string | number | null | undefined
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'food_waste_records_branch_id_fkey'
+            columns: ['branch_id']
+            isOneToOne: false
+            referencedRelation: 'branches'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'food_waste_records_product_id_fkey'
+            columns: ['product_id']
+            isOneToOne: false
+            referencedRelation: 'products'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'food_waste_records_ingredient_id_fkey'
+            columns: ['ingredient_id']
+            isOneToOne: false
+            referencedRelation: 'ingredients'
+            referencedColumns: ['id']
+          },
+        ]
+      }
     }
     Views: Record<string, never>
-    Functions: Record<string, never>
+    Functions: {
+      add_stock: {
+        Args: {
+          p_ingredient_id: string
+          p_branch_id: string
+          p_quantity: number
+          p_note?: string
+        }
+        Returns: number
+      }
+      remove_stock: {
+        Args: {
+          p_ingredient_id: string
+          p_branch_id: string
+          p_quantity: number
+          p_note?: string
+        }
+        Returns: number
+      }
+      adjust_stock: {
+        Args: {
+          p_ingredient_id: string
+          p_branch_id: string
+          p_new_quantity: number
+          p_note?: string
+        }
+        Returns: number
+      }
+      record_waste: {
+        Args: {
+          p_ingredient_id: string
+          p_branch_id: string
+          p_quantity: number
+          p_reason: string
+          p_waste_date?: string
+          p_note?: string
+        }
+        Returns: Record<string, unknown>
+      }
+      record_sale: {
+        Args: {
+          p_product_id: string
+          p_branch_id: string
+          p_quantity: number
+          p_note?: string
+        }
+        Returns: Record<string, unknown>
+      }
+      create_inventory_row: {
+        Args: {
+          p_ingredient_id: string
+          p_branch_id: string
+          p_quantity?: number
+          p_reorder_level?: number
+        }
+        Returns: string
+      }
+    }
     Enums: {
       user_role: UserRole
       product_unit: ProductUnit

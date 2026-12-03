@@ -10,6 +10,11 @@ import {
   ChartPieIcon,
   SparklesIcon,
   MoonIcon,
+  CarrotIcon,
+  BookOpenIcon,
+  BoxesIcon,
+  Trash2Icon,
+  SproutIcon,
 } from 'lucide-react'
 import {
   Sidebar,
@@ -34,6 +39,15 @@ const NAV_ITEMS = [
   { title: 'Sales', href: '/sales', icon: ShoppingCartIcon },
   { title: 'Analytics', href: '/analytics', icon: ChartPieIcon },
   { title: 'AI Forecast', href: '/forecast', icon: SparklesIcon },
+]
+
+// Person 3 inventory module (contract schema, dev-only route group)
+const INVENTORY_ITEMS = [
+  { title: 'Ingredients', href: '/ingredients', icon: CarrotIcon },
+  { title: 'Recipes', href: '/recipes', icon: BookOpenIcon },
+  { title: 'Inventory', href: '/inventory', icon: BoxesIcon },
+  { title: 'Food Waste', href: '/waste', icon: Trash2Icon },
+  { title: 'Waste Prediction', href: '/waste-prediction', icon: SproutIcon },
 ]
 
 export function AppSidebar({ user }: { user: AppUser }) {
@@ -87,6 +101,25 @@ export function AppSidebar({ user }: { user: AppUser }) {
                         ? pathname === '/'
                         : pathname.startsWith(item.href)
                     }
+                    render={<Link href={item.href} />}
+                  >
+                    <item.icon />
+                    <span>{item.title}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+        <SidebarGroup>
+          <SidebarGroupLabel>Inventory (Person 3)</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {INVENTORY_ITEMS.map((item) => (
+                <SidebarMenuItem key={item.href}>
+                  <SidebarMenuButton
+                    tooltip={item.title}
+                    isActive={pathname.startsWith(item.href)}
                     render={<Link href={item.href} />}
                   >
                     <item.icon />

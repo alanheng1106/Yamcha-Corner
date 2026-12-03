@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Toaster } from "@/components/ui/sonner";
 
 const NAV_ITEMS = [
@@ -10,11 +13,16 @@ const NAV_ITEMS = [
   { href: "/waste-prediction", label: "Waste Prediction" },
 ];
 
-export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+// Temporary standalone layout for the Person 3 module.
+// After the merge is finalised, replace this with the team's AppSidebar
+// (components/app-sidebar.tsx) which already links to these pages.
+export default function ModuleLayout({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+
   return (
-    <div className="min-h-screen bg-zinc-50">
-      <header className="border-b bg-white">
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4">
+    <div className="min-h-screen">
+      <header className="sticky top-0 z-10 border-b bg-background">
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
           <Link href="/" className="text-sm font-bold">
             Yamcha Corner
           </Link>
@@ -23,13 +31,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <Link
                 key={item.href}
                 href={item.href}
-                className="rounded-md px-3 py-1.5 text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900"
+                className={
+                  pathname.startsWith(item.href)
+                    ? "rounded-md px-3 py-1.5 font-medium text-foreground bg-muted"
+                    : "rounded-md px-3 py-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                }
               >
                 {item.label}
               </Link>
             ))}
           </nav>
-          <span className="ml-auto hidden text-xs text-zinc-400 sm:block">
+          <span className="ml-auto hidden text-xs text-muted-foreground sm:block">
             Person 3 module · dev
           </span>
         </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { supabase } from "@/lib/supabase/client";
+import { createClient } from "@/lib/supabase/client";
 import type { Ingredient, Supplier } from "@/types/inventory";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -66,8 +66,8 @@ export default function IngredientsPage() {
     setError(null);
     const [{ data: ingData, error: ingError }, { data: supData, error: supError }] =
       await Promise.all([
-        supabase.from("ingredients").select("*").order("name"),
-        supabase.from("suppliers").select("id, name").order("name"),
+        createClient().from("ingredients").select("*").order("name"),
+        createClient().from("suppliers").select("id, name").order("name"),
       ]);
 
     if (ingError) setError(ingError.message);
@@ -131,8 +131,8 @@ export default function IngredientsPage() {
     };
 
     const { error: saveError } = editing
-      ? await supabase.from("ingredients").update(payload).eq("id", editing.id)
-      : await supabase.from("ingredients").insert(payload);
+      ? await createClient().from("ingredients").update(payload).eq("id", editing.id)
+      : await createClient().from("ingredients").insert(payload);
 
     if (saveError) {
       toast.error("Could not save ingredient", { description: saveError.message });
@@ -143,12 +143,12 @@ export default function IngredientsPage() {
     // New ingredients start with an inventory row (quantity 0) at the main branch,
     // so stock operations work right away.
     if (!editing) {
-      const { data: branch } = await supabase
+      const { data: branch } = await createClient()
         .from("branches")
         .select("id")
         .limit(1)
         .single();
-      const { data: created } = await supabase
+      const { data: created } = await createClient()
         .from("ingredients")
         .select("id")
         .eq("name", payload.name)
@@ -156,7 +156,7 @@ export default function IngredientsPage() {
         .limit(1)
         .maybeSingle();
       if (branch && created) {
-        await supabase.rpc("create_inventory_row", {
+        await createClient().rpc("create_inventory_row", {
           p_ingredient_id: created.id,
           p_branch_id: branch.id,
           p_quantity: 0,
@@ -175,7 +175,7 @@ export default function IngredientsPage() {
     if (!confirm(`Delete "${ingredient.name}"? This also removes its inventory and recipe links.`)) {
       return;
     }
-    const { error: deleteError } = await supabase
+    const { error: deleteError } = await createClient()
       .from("ingredients")
       .delete()
       .eq("id", ingredient.id);
