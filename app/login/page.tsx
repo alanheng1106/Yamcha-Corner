@@ -1,6 +1,7 @@
 import { LoginForm } from './login-form'
 import { YamchaLogo } from '@/components/yamcha-logo'
 import { Badge } from '@/components/ui/badge'
+import { ThemeToggle } from '@/components/theme-toggle'
 
 export const metadata = { title: 'Sign in — Yamcha Corner' }
 
@@ -66,7 +67,10 @@ export default function LoginPage() {
       </aside>
 
       {/* Login form panel */}
-      <section className="flex items-center justify-center bg-background px-4 py-12">
+      <section className="relative flex items-center justify-center bg-background px-4 py-12">
+        <div className="absolute right-4 top-4">
+          <ThemeToggle />
+        </div>
         <div className="w-full max-w-sm space-y-8">
           <div className="flex flex-col items-center gap-3 text-center lg:hidden">
             <YamchaLogo className="size-12" />
