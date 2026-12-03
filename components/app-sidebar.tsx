@@ -47,7 +47,9 @@ export function AppSidebar({ user }: { user: AppUser }) {
               tooltip="Yamcha Corner"
               render={<Link href="/" />}
             >
-              <YamchaLogo className="size-8 shrink-0" />
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-accent">
+                <YamchaLogo className="size-5" />
+              </div>
               <div className="grid leading-none">
                 <span className="text-sm font-semibold">Yamcha Corner</span>
                 <span className="text-xs text-muted-foreground">
