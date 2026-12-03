@@ -7,6 +7,7 @@ import type { Ingredient, WasteReason } from "@/types/inventory";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
+import { DataTablePagination } from "@/components/data-table-pagination";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -87,6 +88,7 @@ export default function WastePage() {
 
   const [search, setSearch] = useState("");
   const [reasonFilter, setReasonFilter] = useState("all");
+  const [page, setPage] = useState(1);
 
   const fetchData = useCallback(async () => {
     setError(null);
@@ -136,6 +138,14 @@ export default function WastePage() {
       return name.toLowerCase().includes(q);
     });
   }, [records, search, reasonFilter]);
+
+  const ROWS_PER_PAGE = 10;
+  const pageCount = Math.ceil(filtered.length / ROWS_PER_PAGE);
+  const safePage = Math.min(page, Math.max(pageCount, 1));
+  const paged = filtered.slice(
+    (safePage - 1) * ROWS_PER_PAGE,
+    safePage * ROWS_PER_PAGE
+  );
 
   const totalRM = useMemo(
     () => filtered.reduce((sum, r) => sum + Number(r.estimated_cost), 0),
@@ -311,43 +321,53 @@ export default function WastePage() {
           description="Try a different search term or reason filter."
         />
       ) : (
-        <div className="rounded-md border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Date</TableHead>
-                <TableHead>Ingredient</TableHead>
-                <TableHead className="text-right">Quantity</TableHead>
-                <TableHead>Reason</TableHead>
-                <TableHead className="text-right">RM Value</TableHead>
-                <TableHead>Source</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filtered.map((r) => (
-                <TableRow key={r.id}>
-                  <TableCell className="whitespace-nowrap">{r.waste_date}</TableCell>
-                  <TableCell className="font-medium">{r.ingredient?.name ?? "Unknown"}</TableCell>
-                  <TableCell className="text-right">
-                    {Number(r.quantity).toFixed(2)} {r.unit}
-                  </TableCell>
-                  <TableCell>
-                    <Badge className={REASON_BADGE[r.reason] ?? "bg-zinc-100 text-zinc-800"}>
-                      {REASON_LABEL[r.reason] ?? r.reason}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right text-red-600">
-                    RM {Number(r.estimated_cost).toFixed(2)}
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={r.data_source === "real" ? "outline" : "secondary"}>
-                      {r.data_source}
-                    </Badge>
-                  </TableCell>
+        <div className="space-y-2">
+          <div className="overflow-hidden rounded-md border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Ingredient</TableHead>
+                  <TableHead className="text-right">Quantity</TableHead>
+                  <TableHead>Reason</TableHead>
+                  <TableHead className="text-right">RM Value</TableHead>
+                  <TableHead>Source</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {paged.map((r) => (
+                  <TableRow key={r.id}>
+                    <TableCell className="whitespace-nowrap">{r.waste_date}</TableCell>
+                    <TableCell className="font-medium">{r.ingredient?.name ?? "Unknown"}</TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {Number(r.quantity).toFixed(2)} {r.unit}
+                    </TableCell>
+                    <TableCell>
+                      <Badge className={REASON_BADGE[r.reason] ?? "bg-zinc-100 text-zinc-800"}>
+                        {REASON_LABEL[r.reason] ?? r.reason}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums text-destructive">
+                      RM {Number(r.estimated_cost).toFixed(2)}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={r.data_source === "real" ? "outline" : "secondary"}>
+                        {r.data_source}
+                      </Badge>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+          <DataTablePagination
+            page={safePage}
+            pageCount={pageCount}
+            rowsPerPage={ROWS_PER_PAGE}
+            totalRows={filtered.length}
+            rowsLabel="records"
+            onPageChange={setPage}
+          />
         </div>
       )}
     </div>

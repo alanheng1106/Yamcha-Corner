@@ -7,6 +7,8 @@ import type { Ingredient } from "@/types/inventory";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
+import { DataTablePagination } from "@/components/data-table-pagination";
+import { RowActions } from "@/components/row-actions";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -75,6 +77,7 @@ export default function InventoryPage() {
   const [movements, setMovements] = useState<MovementRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
 
   const [action, setAction] = useState<StockAction | null>(null);
   const [selected, setSelected] = useState<InventoryRow | null>(null);
@@ -120,6 +123,14 @@ export default function InventoryPage() {
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  const ROWS_PER_PAGE = 10;
+  const pageCount = Math.ceil(rows.length / ROWS_PER_PAGE);
+  const safePage = Math.min(page, Math.max(pageCount, 1));
+  const pagedRows = rows.slice(
+    (safePage - 1) * ROWS_PER_PAGE,
+    safePage * ROWS_PER_PAGE
+  );
 
   function openAction(act: StockAction, row: InventoryRow) {
     setAction(act);
@@ -257,13 +268,13 @@ export default function InventoryPage() {
       </PageHeader>
 
       {error && (
-        <div className="rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        <div className="rounded-md border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive">
           Could not load inventory: {error}
         </div>
       )}
 
       {loading ? (
-        <p className="py-12 text-center text-zinc-500">Loading inventory...</p>
+        <p className="py-12 text-center text-muted-foreground">Loading inventory...</p>
       ) : rows.length === 0 ? (
         <EmptyState
           icon={BoxesIcon}
@@ -271,79 +282,72 @@ export default function InventoryPage() {
           description="Add ingredients first, then receive stock to see them here."
         />
       ) : (
-        <div className="rounded-md border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Ingredient</TableHead>
-                <TableHead>Unit</TableHead>
-                <TableHead className="text-right">Quantity</TableHead>
-                <TableHead className="text-right">Reorder Level</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Updated</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row) => {
-                const lowStock =
-                  Number(row.reorder_level) > 0 &&
-                  Number(row.quantity) <= Number(row.reorder_level);
-                return (
-                  <TableRow key={row.id}>
-                    <TableCell className="font-medium">
-                      {row.ingredient?.name ?? "Unknown ingredient"}
-                    </TableCell>
-                    <TableCell>{row.ingredient?.unit ?? "—"}</TableCell>
-                    <TableCell className="text-right">
-                      {Number(row.quantity).toFixed(2)}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {Number(row.reorder_level).toFixed(2)}
-                    </TableCell>
-                    <TableCell>
-                      {lowStock ? (
-                        <Badge variant="destructive">Low Stock</Badge>
-                      ) : (
-                        <Badge className="bg-emerald-100 text-emerald-800">OK</Badge>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {new Date(row.updated_at).toLocaleString("en-MY", {
-                        dateStyle: "medium",
-                        timeStyle: "short",
-                      })}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="mr-2"
-                        onClick={() => openAction("stock_in", row)}
-                      >
-                        Stock In
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="mr-2"
-                        onClick={() => openAction("stock_out", row)}
-                      >
-                        Stock Out
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => openAction("adjustment", row)}
-                      >
-                        Adjust
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+        <div className="space-y-2">
+          <div className="overflow-hidden rounded-md border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Ingredient</TableHead>
+                  <TableHead>Unit</TableHead>
+                  <TableHead className="text-right">Quantity</TableHead>
+                  <TableHead className="text-right">Reorder Level</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Updated</TableHead>
+                  <TableHead className="w-12" />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {pagedRows.map((row) => {
+                  const lowStock =
+                    Number(row.reorder_level) > 0 &&
+                    Number(row.quantity) <= Number(row.reorder_level);
+                  return (
+                    <TableRow key={row.id}>
+                      <TableCell className="font-medium">
+                        {row.ingredient?.name ?? "Unknown ingredient"}
+                      </TableCell>
+                      <TableCell>{row.ingredient?.unit ?? "—"}</TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {Number(row.quantity).toFixed(2)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {Number(row.reorder_level).toFixed(2)}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={lowStock ? "destructive" : "secondary"}>
+                          {lowStock ? "Low Stock" : "OK"}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        {new Date(row.updated_at).toLocaleString("en-MY", {
+                          dateStyle: "medium",
+                          timeStyle: "short",
+                        })}
+                      </TableCell>
+                      <TableCell>
+                        <RowActions
+                          label={row.ingredient?.name ?? "Ingredient"}
+                          actions={[
+                            { label: "Stock In", onSelect: () => openAction("stock_in", row) },
+                            { label: "Stock Out", onSelect: () => openAction("stock_out", row) },
+                            { label: "Adjust", onSelect: () => openAction("adjustment", row) },
+                          ]}
+                        />
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+          <DataTablePagination
+            page={safePage}
+            pageCount={pageCount}
+            rowsPerPage={ROWS_PER_PAGE}
+            totalRows={rows.length}
+            rowsLabel="ingredients"
+            onPageChange={setPage}
+          />
         </div>
       )}
 
