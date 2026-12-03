@@ -16,7 +16,10 @@ echo "==> Building..."
 npm run build
 
 echo "==> Restarting app..."
-pm2 restart yamcha
+# Restarts the running app, or starts it if PM2 has no record of it
+# (e.g. after `pm2 delete` or a fresh clone).
+pm2 restart yamcha 2>/dev/null || pm2 start npm --name yamcha -- run start
+pm2 save
 
 echo "==> Deployed."
 pm2 status
