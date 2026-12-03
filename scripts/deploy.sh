@@ -38,12 +38,14 @@ npm run build
 
 echo "==> Restarting app + BI API..."
 # Start any process PM2 doesn't know yet, then restart everything.
-# (`pm2 restart` errors on unknown names, so per-process guards keep
-# first-deploys and already-running cases both safe.)
+# The BI API is always deleted + recreated so PM2 never runs a stale
+# ecosystem config (it caches cwd/script at first start).
 for proc in yamcha yamcha-bi-api; do
   pm2 describe "$proc" > /dev/null 2>&1 || pm2 start ecosystem.config.cjs --only "$proc"
 done
-pm2 restart yamcha yamcha-bi-api
+pm2 delete yamcha-bi-api > /dev/null 2>&1 || true
+pm2 start ecosystem.config.cjs --only yamcha-bi-api
+pm2 restart yamcha 2>/dev/null || pm2 start ecosystem.config.cjs --only yamcha
 pm2 save
 
 # Verify the BI API actually came up before declaring success.

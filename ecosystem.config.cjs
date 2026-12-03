@@ -4,6 +4,10 @@
 //
 // The BI API reads services/bi-api/.env (DEMO_MODE, DATABASE_URL, ...).
 // Next reads BI_API_URL from the repo root .env.local.
+const path = require('node:path')
+
+const biApiDir = path.join(__dirname, 'services', 'bi-api')
+
 module.exports = {
   apps: [
     {
@@ -17,10 +21,12 @@ module.exports = {
       // at BI_API_URL (default http://127.0.0.1:8000). Server-only: the
       // POSIX venv path targets Ubuntu; Windows devs run uvicorn
       // manually per services/bi-api/README.md.
+      // cwd must be services/bi-api so `app.main` resolves — uvicorn
+      // imports it relative to the working directory.
       name: 'yamcha-bi-api',
-      script: 'services/bi-api/venv/bin/python',
+      script: path.join(biApiDir, 'venv', 'bin', 'python'),
       args: '-m uvicorn app.main:app --host 127.0.0.1 --port 8000',
-      cwd: __dirname,
+      cwd: biApiDir,
       interpreter: 'none',
     },
   ],
