@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Trash2Icon } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import type { Ingredient, WasteReason, WASTE_REASONS } from "@/types/inventory";
+import type { Ingredient, WasteReason } from "@/types/inventory";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";

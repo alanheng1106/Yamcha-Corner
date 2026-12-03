@@ -66,8 +66,7 @@ function weekdayDates(target: Date): string[] {
 
 function buildPredictions(
   records: WasteRecord[],
-  ingredients: Ingredient[],
-  targetWeekday: number
+  ingredients: Ingredient[]
 ): Prediction[] {
   const { dateISO } = tomorrowMY();
   const target = new Date(dateISO + "T00:00:00Z");
@@ -175,7 +174,7 @@ export default function WastePredictionPage() {
     fetchData();
   }, [fetchData, refreshKey]);
 
-  const predictions = buildPredictions(records, ingredients, tomorrow.weekday);
+  const predictions = buildPredictions(records, ingredients);
 
   // sorted: predicted (highest RM first), then no-data rows at the bottom
   const withData = predictions
