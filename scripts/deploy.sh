@@ -29,10 +29,28 @@ echo "==> Building..."
 npm run build
 
 echo "==> Restarting app + BI API..."
-# Restarts the running processes, or starts them if PM2 has no record
-# (e.g. after `pm2 delete` or a fresh clone).
-pm2 restart yamcha yamcha-bi-api 2>/dev/null || pm2 start ecosystem.config.cjs
+# Start any process PM2 doesn't know yet, then restart everything.
+# (`pm2 restart` errors on unknown names, so per-process guards keep
+# first-deploys and already-running cases both safe.)
+for proc in yamcha yamcha-bi-api; do
+  pm2 describe "$proc" > /dev/null 2>&1 || pm2 start ecosystem.config.cjs --only "$proc"
+done
+pm2 restart yamcha yamcha-bi-api
 pm2 save
+
+# Verify the BI API actually came up before declaring success.
+echo "==> Waiting for BI API health check..."
+for i in $(seq 1 30); do
+  if curl -sf http://127.0.0.1:8000/health > /dev/null; then
+    echo "    BI API is healthy."
+    break
+  fi
+  if [ "$i" -eq 30 ]; then
+    echo "    WARNING: BI API health check failed after 30 attempts."
+    echo "    Check: pm2 logs yamcha-bi-api --lines 50"
+  fi
+  sleep 2
+done
 
 echo "==> Deployed."
 pm2 status
