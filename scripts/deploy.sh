@@ -12,10 +12,18 @@ git reset --hard origin/main
 echo "==> Installing dependencies..."
 npm ci
 
-# BI API venv (first deploy creates it; idempotent afterwards)
-if [ ! -d services/bi-api/venv ]; then
+# BI API venv (first deploy creates it; idempotent afterwards).
+# A venv without pip inside means a broken/partial creation (typical
+# cause: missing python3-venv package on Ubuntu) — delete and recreate.
+if [ ! -x services/bi-api/venv/bin/pip ]; then
+  rm -rf services/bi-api/venv
   echo "==> Creating BI API venv..."
-  python3 -m venv services/bi-api/venv
+  python3 -m venv services/bi-api/venv || {
+    echo "ERROR: python3 -m venv failed."
+    echo "On Ubuntu, install it first: sudo apt install -y python3-venv"
+    echo "Then re-run: ./scripts/deploy.sh"
+    exit 1
+  }
 fi
 services/bi-api/venv/bin/pip install -q -r services/bi-api/requirements.txt
 
