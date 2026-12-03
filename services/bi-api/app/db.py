@@ -30,7 +30,14 @@ def get_engine() -> Engine:
 
 
 def get_conn() -> Iterator[Engine]:
-    """FastAPI dependency yielding a connection; commits on success."""
+    """FastAPI dependency yielding a connection; commits on success.
+
+    In demo mode there is no database — repositories are in-memory, and
+    this dependency yields None without ever creating an engine.
+    """
+    if get_settings().demo_mode:
+        yield None  # type: ignore[misc]
+        return
     eng = get_engine()
     with eng.connect() as conn, conn.begin():
         yield conn

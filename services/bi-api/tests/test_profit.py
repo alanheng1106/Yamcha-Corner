@@ -5,9 +5,9 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from app import demo_data as fx
 from app.schemas.common import BIQueryParams
 from app.services.profit import predict_profit, profit_summary
-from tests.fixtures import fixture_data as fx
 from tests.repositories_fixture import (
     FixtureExpensesRepository,
     FixtureSalesRepository,

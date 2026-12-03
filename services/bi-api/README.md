@@ -11,11 +11,18 @@ data is never presented as real.
 python -m venv venv
 venv\Scripts\activate          # Windows; source venv/bin/activate on POSIX
 pip install -r requirements.txt
-copy .env.example .env         # set DATABASE_URL (Supabase, from Person 1)
+copy .env.example .env         # then set DEMO_MODE=true for a no-DB demo
 uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
 Docs: http://localhost:8000/docs · Health: `GET /health`
+
+**Demo mode** (`DEMO_MODE=true` in `.env`): the API serves the built-in
+deterministic 30-day simulated dataset (3 products, stockouts, invoices,
+expenses) through in-memory repositories — no database, no credentials
+needed. Every seeded row is `data_source='simulated'` (POSTed rows are
+'real'), so responses always carry honest source counts. Flip
+`DEMO_MODE=false` once the real Supabase `DATABASE_URL` is configured.
 
 ## Layout
 

@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from datetime import date
 
+from app import demo_data as fx
 from app.schemas.common import BIQueryParams
 from app.services.forecasting import (
     FORECAST_DAYS_SHORT,
     MIN_DAYS_FOR_HW,
     forecast_products,
 )
-from tests.fixtures import fixture_data as fx
 from tests.repositories_fixture import FixtureSalesRepository
 
 
