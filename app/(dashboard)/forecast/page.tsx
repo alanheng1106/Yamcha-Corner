@@ -138,7 +138,7 @@ async function ForecastContent() {
                   label: dayLabel(pt.day),
                   value: pt.quantity,
                 }))}
-                height={280}
+                height={320}
               />
               <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-4">
                 <div>

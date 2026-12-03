@@ -365,7 +365,7 @@ function ForecastSection({ forecast }: { forecast: ForecastData | null }) {
                       label: pt.day.slice(5),
                       value: pt.quantity,
                     }))}
-                    height={180}
+                    height={200}
                   />
                   <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">
                     {p.insight}

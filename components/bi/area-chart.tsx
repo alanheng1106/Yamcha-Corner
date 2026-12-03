@@ -1,8 +1,16 @@
 'use client'
 
-import { Area, AreaChart as RechartsAreaChart, CartesianGrid, XAxis, YAxis } from 'recharts'
+import {
+  Area,
+  AreaChart as RechartsAreaChart,
+  CartesianGrid,
+  XAxis,
+  YAxis,
+} from 'recharts'
 import {
   ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
   ChartStyle,
   ChartTooltip,
   ChartTooltipContent,
@@ -18,12 +26,12 @@ const chartConfig = {
   },
 } satisfies ChartConfig
 
-// AreaChart over the shadcn chart component (Recharts), keeping the old
-// {label, value} points interface from components/bi/charts.tsx so pages
-// swap charts with minimal changes. Interactive: hover tooltip, animated.
+// AreaChart over the shadcn chart component (Recharts): gradient fill,
+// legend, hover tooltip, animated entrance — matching the shadcn
+// "Area Chart - Interactive" example styling.
 export function AreaChart({
   points,
-  height = 220,
+  height = 288,
   className,
 }: {
   points: ChartPoint[]
@@ -34,11 +42,14 @@ export function AreaChart({
 
   return (
     <ChartContainer config={chartConfig} className={className} style={{ height }}>
-      <RechartsAreaChart
-        data={points}
-        margin={{ left: 12, right: 12, top: 8, bottom: 0 }}
-      >
+      <RechartsAreaChart data={points} margin={{ left: 12, right: 12, top: 8 }}>
         <ChartStyle id="area-chart-variables" config={chartConfig} />
+        <defs>
+          <linearGradient id="areaFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--color-value)" stopOpacity={0.5} />
+            <stop offset="100%" stopColor="var(--color-value)" stopOpacity={0.03} />
+          </linearGradient>
+        </defs>
         <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--border)" />
         <XAxis
           dataKey="label"
@@ -63,10 +74,10 @@ export function AreaChart({
           type="monotone"
           isAnimationActive
           stroke="var(--color-value)"
-          fill="var(--color-value)"
-          fillOpacity={0.15}
           strokeWidth={2}
+          fill="url(#areaFill)"
         />
+        <ChartLegend content={<ChartLegendContent />} />
       </RechartsAreaChart>
     </ChartContainer>
   )
