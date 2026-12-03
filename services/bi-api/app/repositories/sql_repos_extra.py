@@ -126,6 +126,13 @@ class SQLStockoutRepository:
             {"supplier_id": supplier_id, "ingredient_id": ingredient_id},
         ).scalar()
 
+    def supplier_for_ingredient(self, ingredient_id: uuid.UUID) -> uuid.UUID | None:
+        result = self._conn.execute(
+            text("SELECT supplier_id FROM ingredients WHERE id = :id"),
+            {"id": ingredient_id},
+        ).scalar()
+        return uuid.UUID(str(result)) if result is not None else None
+
 
 class SQLExpensesRepository:
     def __init__(self, conn: Connection) -> None:

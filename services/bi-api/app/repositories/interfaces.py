@@ -121,6 +121,8 @@ class StockoutRepository(Protocol):
         self, supplier_id: uuid.UUID, ingredient_id: uuid.UUID
     ) -> datetime | None: ...
 
+    def supplier_for_ingredient(self, ingredient_id: uuid.UUID) -> uuid.UUID | None: ...
+
 
 class ExpensesRepository(Protocol):
     """Read access to expenses / supplier_invoices."""

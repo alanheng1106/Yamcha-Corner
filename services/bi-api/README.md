@@ -63,7 +63,7 @@ so they never depend on Person 3's generator or a live database.
 ## Status
 
 - [x] Stage 2 — skeleton, config, db, repository interfaces, migration, fixtures
-- [ ] Stage 3 — Tier 1 services (forecasting, peak hours, stockout, profit)
-- [ ] Stage 4 — Tier 1 endpoints
+- [x] Stage 3 — Tier 1 services (forecasting, peak hours, stockout, profit)
+- [x] Stage 4 — Tier 1 endpoints (sales entry/summary/trend, forecast, peak-hours, stockouts, profit)
 - [ ] Stage 5 — Tier 2 (cashflow, supplier credibility, report)
 - [ ] Stage 6 — Tier 3 expansion advisor

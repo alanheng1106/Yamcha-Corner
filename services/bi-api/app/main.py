@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api_conventions import register_error_handlers
 from app.config import get_settings
+from app.routers import analytics, sales, stockouts
 
 app = FastAPI(
     title="BI API",
@@ -31,6 +32,6 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-# Routers are included as stages land (Stage 4+):
-# from app.routers import sales, forecast, peak_hours, stockouts, profit
-# app.include_router(sales.router)
+app.include_router(sales.router)
+app.include_router(analytics.router)
+app.include_router(stockouts.router)
