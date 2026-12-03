@@ -1,0 +1,358 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { supabase } from "@/lib/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
+import { toast } from "sonner";
+
+type Product = {
+  id: string;
+  name: string;
+  category: string | null;
+  selling_price: number;
+  unit_cost: number;
+  is_active: boolean;
+  recipe_count: number;
+};
+
+type FormState = {
+  name: string;
+  category: string;
+  selling_price: string;
+};
+
+const EMPTY_FORM: FormState = { name: "", category: "", selling_price: "" };
+
+const COMMON_CATEGORIES = ["Main Dish", "Drinks", "Snack", "Dessert"];
+
+export default function ProductsPage() {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editing, setEditing] = useState<Product | null>(null);
+  const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const [saving, setSaving] = useState(false);
+
+  const fetchData = useCallback(async () => {
+    setError(null);
+    const { data, error: fetchError } = await supabase
+      .from("products")
+      .select("id, name, category, selling_price, unit_cost, is_active, product_ingredients(count)")
+      .order("name");
+
+    if (fetchError) setError(fetchError.message);
+    else {
+      setProducts(
+        (data ?? []).map((p) => ({
+          id: p.id as string,
+          name: p.name as string,
+          category: (p.category ?? null) as string | null,
+          selling_price: p.selling_price as number,
+          unit_cost: p.unit_cost as number,
+          is_active: p.is_active as boolean,
+          recipe_count: p.product_ingredients?.[0]?.count ?? 0,
+        }))
+      );
+    }
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return products;
+    return products.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        (p.category ?? "").toLowerCase().includes(q)
+    );
+  }, [products, search]);
+
+  function openAdd() {
+    setEditing(null);
+    setForm(EMPTY_FORM);
+    setDialogOpen(true);
+  }
+
+  function openEdit(product: Product) {
+    setEditing(product);
+    setForm({
+      name: product.name,
+      category: product.category ?? "",
+      selling_price: String(product.selling_price),
+    });
+    setDialogOpen(true);
+  }
+
+  function validate(): string | null {
+    if (!form.name.trim()) return "Name is required.";
+    const price = Number(form.selling_price);
+    if (!form.selling_price || Number.isNaN(price) || price <= 0)
+      return "Selling price must be a number greater than 0.";
+    return null;
+  }
+
+  async function handleSave() {
+    const validationError = validate();
+    if (validationError) {
+      toast.error(validationError);
+      return;
+    }
+
+    setSaving(true);
+    const payload = {
+      name: form.name.trim(),
+      category: form.category.trim() || null,
+      selling_price: Number(form.selling_price),
+    };
+
+    const { error: saveError } = editing
+      ? await supabase.from("products").update(payload).eq("id", editing.id)
+      : await supabase.from("products").insert(payload);
+
+    if (saveError) {
+      toast.error("Could not save product", { description: saveError.message });
+      setSaving(false);
+      return;
+    }
+
+    toast.success(editing ? "Product updated" : "Product added");
+    setDialogOpen(false);
+    setSaving(false);
+    fetchData();
+  }
+
+  async function handleDelete(product: Product) {
+    if (product.recipe_count > 0) {
+      toast.error(
+        `"${product.name}" still has a recipe. Delete the recipe first (on the Recipes page).`
+      );
+      return;
+    }
+    if (!confirm(`Delete "${product.name}"?`)) return;
+
+    const { error: deleteError } = await supabase
+      .from("products")
+      .delete()
+      .eq("id", product.id);
+    if (deleteError) {
+      toast.error("Could not delete product", { description: deleteError.message });
+      return;
+    }
+    toast.success("Product deleted");
+    fetchData();
+  }
+
+  async function handleToggleActive(product: Product) {
+    const { error: toggleError } = await supabase
+      .from("products")
+      .update({ is_active: !product.is_active })
+      .eq("id", product.id);
+    if (toggleError) {
+      toast.error("Could not update product", { description: toggleError.message });
+      return;
+    }
+    toast.success(product.is_active ? "Product deactivated" : "Product activated");
+    fetchData();
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold">Products</h1>
+          <p className="mt-1 text-sm text-zinc-500">
+            Menu items with selling price. Unit cost is calculated from the recipe
+            (Recipes page).
+          </p>
+        </div>
+        <Button onClick={openAdd}>Add Product</Button>
+      </div>
+
+      <Input
+        placeholder="Search products..."
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        className="max-w-sm"
+      />
+
+      {error && (
+        <div className="rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          Could not load products: {error}
+        </div>
+      )}
+
+      {loading ? (
+        <p className="py-12 text-center text-zinc-500">Loading products...</p>
+      ) : filtered.length === 0 ? (
+        <div className="rounded-md border border-dashed p-12 text-center">
+          <p className="font-medium">
+            {search ? "No products match your search." : "No products yet."}
+          </p>
+          {!search && (
+            <Button variant="outline" className="mt-4" onClick={openAdd}>
+              Add your first product
+            </Button>
+          )}
+        </div>
+      ) : (
+        <div className="rounded-md border">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name</TableHead>
+                <TableHead>Category</TableHead>
+                <TableHead className="text-right">Selling Price (RM)</TableHead>
+                <TableHead className="text-right">Unit Cost (RM)</TableHead>
+                <TableHead className="text-right">Gross Margin</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filtered.map((product) => {
+                const margin =
+                  product.selling_price > 0
+                    ? ((product.selling_price - product.unit_cost) / product.selling_price) * 100
+                    : 0;
+                return (
+                  <TableRow key={product.id}>
+                    <TableCell className="font-medium">{product.name}</TableCell>
+                    <TableCell>{product.category ?? "—"}</TableCell>
+                    <TableCell className="text-right">
+                      {Number(product.selling_price).toFixed(2)}
+                    </TableCell>
+                    <TableCell className="text-right text-zinc-500">
+                      {Number(product.unit_cost).toFixed(2)}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {margin.toFixed(0)}%
+                    </TableCell>
+                    <TableCell>
+                      {product.is_active ? (
+                        <Badge className="bg-green-100 text-green-800">Active</Badge>
+                      ) : (
+                        <Badge variant="secondary">Inactive</Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="mr-2"
+                        onClick={() => openEdit(product)}
+                      >
+                        Edit
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="mr-2"
+                        onClick={() => handleToggleActive(product)}
+                      >
+                        {product.is_active ? "Deactivate" : "Activate"}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="text-red-600 hover:text-red-700"
+                        onClick={() => handleDelete(product)}
+                      >
+                        Delete
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{editing ? "Edit Product" : "Add Product"}</DialogTitle>
+            <DialogDescription>
+              The recipe (ingredients per serving) is set on the Recipes page —
+              unit cost updates automatically once a recipe exists.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="name">Name</Label>
+              <Input
+                id="name"
+                placeholder="e.g. Nasi Lemak"
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="category">Category</Label>
+                <Input
+                  id="category"
+                  placeholder="e.g. Main Dish"
+                  list="common-categories"
+                  value={form.category}
+                  onChange={(e) => setForm({ ...form, category: e.target.value })}
+                />
+                <datalist id="common-categories">
+                  {COMMON_CATEGORIES.map((c) => (
+                    <option key={c} value={c} />
+                  ))}
+                </datalist>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="price">Selling price (RM)</Label>
+                <Input
+                  id="price"
+                  type="number"
+                  min="0"
+                  step="0.10"
+                  placeholder="e.g. 6.50"
+                  value={form.selling_price}
+                  onChange={(e) => setForm({ ...form, selling_price: e.target.value })}
+                />
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={saving}>
+              Cancel
+            </Button>
+            <Button onClick={handleSave} disabled={saving}>
+              {saving ? "Saving..." : editing ? "Save Changes" : "Add Product"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
