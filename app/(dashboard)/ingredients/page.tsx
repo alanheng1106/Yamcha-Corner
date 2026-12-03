@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { TableSkeleton } from "@/components/table-skeleton";
+import { DatePicker } from "@/components/date-picker";
 import { DataTableToolbar } from "@/components/data-table-toolbar";
 import { DataTablePagination } from "@/components/data-table-pagination";
 import { RowActions } from "@/components/row-actions";
@@ -368,11 +369,12 @@ export default function IngredientsPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="expiry">Expiry date (optional)</Label>
-              <Input
+              <DatePicker
                 id="expiry"
-                type="date"
-                value={form.expiry_date}
-                onChange={(e) => setForm({ ...form, expiry_date: e.target.value })}
+                value={form.expiry_date || null}
+                onChange={(v) => setForm({ ...form, expiry_date: v ?? "" })}
+                placeholder="No expiry"
+                aria-label="Expiry date"
               />
             </div>
           </div>

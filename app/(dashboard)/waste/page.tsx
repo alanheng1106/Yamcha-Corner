@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { TableSkeleton } from "@/components/table-skeleton";
+import { DatePicker } from "@/components/date-picker";
 import { DataTablePagination } from "@/components/data-table-pagination";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -240,10 +241,10 @@ export default function WastePage() {
           </div>
           <div className="space-y-1.5">
             <Label>Date</Label>
-            <Input
-              type="date"
+            <DatePicker
               value={wasteDate}
-              onChange={(e) => setWasteDate(e.target.value)}
+              onChange={(v) => setWasteDate(v ?? todayISO())}
+              aria-label="Waste date"
             />
           </div>
           <div className="flex items-end gap-2">
