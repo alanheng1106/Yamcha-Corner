@@ -51,6 +51,13 @@ const INTELLIGENCE_ITEMS = [
   { title: 'AI Forecast', href: '/forecast', icon: SparklesIcon },
 ]
 
+// Active-route check that avoids prefix collisions: /waste must not match
+// /waste-prediction. A route is active only on an exact match or when the
+// pathname continues with a segment boundary ( '/waste/...' ).
+function isPathActive(pathname: string, href: string): boolean {
+  return pathname === href || pathname.startsWith(href + '/')
+}
+
 export function AppSidebar({ user }: { user: AppUser }) {
   const pathname = usePathname()
 
@@ -106,7 +113,7 @@ export function AppSidebar({ user }: { user: AppUser }) {
                 <SidebarMenuItem key={item.href}>
                   <SidebarMenuButton
                     tooltip={item.title}
-                    isActive={pathname.startsWith(item.href)}
+                    isActive={isPathActive(pathname, item.href)}
                     render={<Link href={item.href} />}
                   >
                     <item.icon />
@@ -125,7 +132,7 @@ export function AppSidebar({ user }: { user: AppUser }) {
                 <SidebarMenuItem key={item.href}>
                   <SidebarMenuButton
                     tooltip={item.title}
-                    isActive={pathname.startsWith(item.href)}
+                    isActive={isPathActive(pathname, item.href)}
                     render={<Link href={item.href} />}
                   >
                     <item.icon />
