@@ -2,14 +2,12 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useTheme } from 'next-themes'
 import {
   LayoutDashboardIcon,
   PackageIcon,
   ShoppingCartIcon,
   ChartPieIcon,
   SparklesIcon,
-  MoonIcon,
 } from 'lucide-react'
 import {
   Sidebar,
@@ -38,7 +36,6 @@ const NAV_ITEMS = [
 
 export function AppSidebar({ user }: { user: AppUser }) {
   const pathname = usePathname()
-  const { resolvedTheme, setTheme } = useTheme()
 
   return (
     <Sidebar collapsible="icon">
@@ -69,15 +66,6 @@ export function AppSidebar({ user }: { user: AppUser }) {
           <SidebarGroupLabel>Application</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  tooltip="Toggle theme"
-                  onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
-                >
-                  <MoonIcon />
-                  <span>Toggle theme</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
               {NAV_ITEMS.map((item) => (
                 <SidebarMenuItem key={item.href}>
                   <SidebarMenuButton

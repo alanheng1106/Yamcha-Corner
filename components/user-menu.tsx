@@ -1,7 +1,15 @@
 'use client'
 
 import { useTransition } from 'react'
-import { ChevronsUpDownIcon, LogOutIcon } from 'lucide-react'
+import { useTheme } from 'next-themes'
+import {
+  ChevronsUpDownIcon,
+  LogOutIcon,
+  MoonIcon,
+  SunIcon,
+  UserIcon,
+  BellIcon,
+} from 'lucide-react'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
   DropdownMenu,
@@ -29,6 +37,7 @@ const ROLE_LABELS: Record<string, string> = {
 
 export function UserMenu({ user }: { user: AppUser }) {
   const { isMobile } = useSidebar()
+  const { resolvedTheme, setTheme } = useTheme()
   const [isPending, startTransition] = useTransition()
 
   const initials = user.displayName
@@ -38,6 +47,8 @@ export function UserMenu({ user }: { user: AppUser }) {
     .slice(0, 2)
     .join('')
     .toUpperCase()
+
+  const isDark = resolvedTheme === 'dark'
 
   function handleSignOut() {
     startTransition(async () => {
@@ -80,17 +91,41 @@ export function UserMenu({ user }: { user: AppUser }) {
             className="w-56"
           >
             <DropdownMenuGroup>
-              <DropdownMenuLabel className="font-normal">
-                <div className="grid gap-0.5">
-                  <p className="text-sm font-medium">{user.displayName}</p>
-                  <p className="text-xs text-muted-foreground">{user.email}</p>
+              <DropdownMenuLabel className="p-0 font-normal">
+                <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
+                  <Avatar className="size-8">
+                    <AvatarFallback className="text-xs font-medium">
+                      {initials || '?'}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="grid flex-1 leading-none">
+                    <p className="truncate font-medium">{user.displayName}</p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {user.email}
+                    </p>
+                  </div>
                 </div>
               </DropdownMenuLabel>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuItem onClick={() => setTheme(isDark ? 'light' : 'dark')}>
+                {isDark ? <SunIcon /> : <MoonIcon />}
+                {isDark ? 'Light mode' : 'Dark mode'}
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled>
+                <UserIcon />
+                Account
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled>
+                <BellIcon />
+                Notifications
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onClick={handleSignOut}>
               <LogOutIcon />
-              {isPending ? 'Signing out…' : 'Sign out'}
+              {isPending ? 'Signing out…' : 'Log out'}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
