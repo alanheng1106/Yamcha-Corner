@@ -1,11 +1,12 @@
 # Deploying Yamcha Corner (Ubuntu server)
 
 The production flow: code is pushed from dev machines to GitHub, then the
-server pulls, rebuilds, and restarts the app. The app runs behind PM2 and is
-exposed to the internet only through the Cloudflare Tunnel.
+server pulls, rebuilds, and restarts the app. The app and the BI API
+(FastAPI, Person 4) both run behind PM2 and are exposed to the internet
+only through the Cloudflare Tunnel.
 
 ```
-GitHub (main) ──► Ubuntu server (next start via PM2) ──► Cloudflare Tunnel ──► domain
+GitHub (main) ──► Ubuntu server (PM2: next start + uvicorn bi-api) ──► Cloudflare Tunnel ──► domain
 ```
 
 ## One-time server setup
@@ -23,11 +24,9 @@ cd /opt/yamcha
 cp .env.example .env.local
 nano .env.local   # fill in NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY
 
-# 3. Install PM2 globally, build, and start
+# 3. Install PM2 globally, build, and start both app + BI API
 sudo npm install -g pm2
-npm ci
-npm run build
-pm2 start npm --name yamcha -- run start
+./scripts/deploy.sh   # npm ci, venv, build, pm2 start (app + bi-api)
 
 # 4. Make PM2 survive reboots (run the command pm2 prints out)
 pm2 startup
