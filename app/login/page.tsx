@@ -9,32 +9,58 @@ export default function LoginPage() {
     <main className="grid min-h-screen lg:grid-cols-2">
       {/* Brand panel — hidden on small screens */}
       <aside className="relative hidden flex-col justify-between overflow-hidden bg-sidebar p-10 text-sidebar-foreground lg:flex">
+        {/* Background image with overlay for text contrast */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,--theme(--color-sidebar-accent/0.4),transparent_60%)]"
+          className="absolute inset-0 bg-[url('/ghcb-hero.jpg')] bg-cover bg-center"
         />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/50 to-black/30"
+        />
+
         <div className="relative flex items-center gap-3">
           <YamchaLogo className="size-8" />
           <span className="text-lg font-semibold">Yamcha Corner</span>
         </div>
 
         <div className="relative space-y-6">
-          <h1 className="max-w-md text-4xl font-semibold tracking-tight">
+          <h1 className="max-w-md text-4xl font-semibold tracking-tight text-white">
             Inventory, sales &amp; waste analytics — all in one corner.
           </h1>
-          <p className="max-w-md text-sm leading-relaxed text-sidebar-foreground/70">
+          <p className="max-w-md text-sm leading-relaxed text-white/80">
             Track stock in real time, record every sale, cut food waste with
             AI-powered forecasting. Built for the team that runs the kitchen.
           </p>
           <div className="flex flex-wrap gap-2">
-            <Badge variant="secondary">Inventory</Badge>
-            <Badge variant="secondary">Sales</Badge>
-            <Badge variant="secondary">Analytics</Badge>
-            <Badge variant="secondary">AI Forecast</Badge>
+            <Badge
+              variant="secondary"
+              className="border border-white/20 bg-white/10 text-white backdrop-blur-sm"
+            >
+              Inventory
+            </Badge>
+            <Badge
+              variant="secondary"
+              className="border border-white/20 bg-white/10 text-white backdrop-blur-sm"
+            >
+              Sales
+            </Badge>
+            <Badge
+              variant="secondary"
+              className="border border-white/20 bg-white/10 text-white backdrop-blur-sm"
+            >
+              Analytics
+            </Badge>
+            <Badge
+              variant="secondary"
+              className="border border-white/20 bg-white/10 text-white backdrop-blur-sm"
+            >
+              AI Forecast
+            </Badge>
           </div>
         </div>
 
-        <p className="relative text-xs text-sidebar-foreground/50">
+        <p className="relative text-xs text-white/60">
           © 2026 Yamcha Corner
         </p>
       </aside>
