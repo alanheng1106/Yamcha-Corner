@@ -1,0 +1,54 @@
+{
+  "_comment": "Ground truth: patterns deliberately baked into the data so Person 4 can verify forecasts/analytics detect them. Seed 42, 150 days ending yesterday.",
+
+
+  "branches": [
+    {"name": "Yamcha Corner Main Outlet", "share_of_sales": 1.0},
+    {"name": "Yamcha Corner Bangsar South", "share_of_sales": 0.6}
+  ],
+  "sales_patterns": {
+    "weekly_seasonality": {
+      "multipliers": {"Mon": 0.85, "Tue": 0.95, "Wed": 1.00, "Thu": 1.05, "Fri": 1.35, "Sat": 1.50, "Sun": 1.45},
+      "expect": "Fri-Sun ~35-50% above weekdays; Monday is the slowest"
+    },
+    "hourly_peaks": {
+      "breakfast_7_10": ["Roti Canai", "Teh Tarik", "Kopi O", "Thosai", "Chapati", "Roti Telur"],
+      "lunch_12_14": ["Nasi Lemak", "Nasi Goreng", "Ayam Goreng", "Nasi Kandar Plate"],
+      "afternoon_15_17": ["Teh Tarik", "Teh O Ais", "Milo Ais"],
+      "late_night_22_01": ["Roti Canai", "Maggi Goreng", "Milo Ais", "Mee Goreng Mamak"]
+    },
+    "trends": {
+      "growing": ["Nasi Kandar Plate", "Maggi Goreng", "Milo Ais", "Roti Telur"],
+      "declining": ["Chapati", "Thosai", "Murtabak"],
+      "expect": "trending products finish +35% / -30% vs their window start"
+    },
+    "event_bumps": {
+      "public_holidays": "+40% (dates in gen/demand.py HOLIDAYS)",
+      "paydays": "+15% on the 1st and 15th of each month"
+    },
+    "noise": "Gaussian, sigma = 15% of daily mean"
+  },
+  "waste_patterns": {
+    "rule": "waste quantity = consumption x waste_share x noise(0.6-1.4)",
+    "highest_waste_ingredients": ["Chicken", "Vegetables", "Mutton"],
+    "reasons_distribution": {"overproduction": 0.38, "expired": 0.22, "spoiled": 0.20, "preparation": 0.12, "other": 0.08},
+    "slow_days": "~12% of days have 1.8x waste (leftovers after slow business)",
+    "expect": "waste tracks sales loosely; weekend waste peaks with weekend sales"
+  },
+  "suppliers": [
+    {"name": "Fresh Farm Poultry Sdn Bhd", "terms_days": 14, "behaviour": "always pays on time"},
+    {"name": "Selangor Rice Wholesale", "terms_days": 30, "behaviour": "~25% of invoices paid 5-10 days late"},
+    {"name": "Green Valley Veg Supply", "terms_days": 30, "behaviour": "~60% of invoices paid 10-20 days late"},
+    {"name": "Mamak Beverages Distributor", "terms_days": 21, "behaviour": "~25% late 5-10 days"},
+    {"name": "Spice & Flour Trading", "terms_days": 14, "behaviour": "always pays on time"}
+  ],
+  "inventory_stockouts": {
+    "expect": "restock at reorder level covers 3 days; stockouts persist overnight (delivery next morning)",
+    "forced_knob": "POST /api/sim/scenario {forced_stockouts: [{product, date, hour}]}"
+  },
+  "monthly_expenses": {
+    "rent": 4500, "salary": 12000, "utilities": 1400, "marketing": 400,
+    "note": "branch #2 at 75%; posted on the 1st of each month; ingredient expenses tied to restocks"
+  },
+  "product_costs": "unit_cost = SUM(recipe qty x ingredient cost), 40-60% of selling price"
+}
