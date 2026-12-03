@@ -287,6 +287,12 @@ class FixtureStockoutRepository:
             if n["id"] == notification_id:
                 n["status"] = "sent"
 
+    def supplier_for_ingredient(self, ingredient_id: uuid.UUID) -> uuid.UUID | None:
+        for i in fx.INGREDIENTS:
+            if i["id"] == ingredient_id:
+                return i["supplier_id"]
+        return None
+
 
 class FixtureExpensesRepository:
     def __init__(
