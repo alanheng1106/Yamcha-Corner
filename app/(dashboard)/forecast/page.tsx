@@ -12,7 +12,7 @@ import { EmptyState } from '@/components/empty-state'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
-import { LineChart } from '@/components/bi/charts'
+import { AreaChart } from '@/components/bi/area-chart'
 import { fetchBi, isSimulated } from '@/lib/bi'
 
 export const metadata = { title: 'AI Forecast | Yamcha Corner' }
@@ -133,7 +133,7 @@ async function ForecastContent() {
               <CardDescription>{p.insight}</CardDescription>
             </CardHeader>
             <CardContent>
-              <LineChart
+              <AreaChart
                 points={p.points.map((pt) => ({
                   label: dayLabel(pt.day),
                   value: pt.quantity,

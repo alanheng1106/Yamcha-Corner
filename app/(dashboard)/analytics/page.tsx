@@ -25,7 +25,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { LineChart, HourlyBars } from '@/components/bi/charts'
+import { HourlyBarChart } from '@/components/bi/hourly-bar-chart'
+import { AreaChart } from '@/components/bi/area-chart'
 import { fetchBi, isSimulated } from '@/lib/bi'
 
 export const metadata = { title: 'Analytics | Yamcha Corner' }
@@ -273,7 +274,7 @@ function PeakHoursSection({ peak }: { peak: PeakHoursData | null }) {
         </CardHeader>
         <CardContent>
           {top ? (
-            <HourlyBars
+            <HourlyBarChart
               byHour={top.sales_by_hour}
               highlightHour={top.peak_hours[0]?.hour ?? branchPeak?.hour}
             />
@@ -359,7 +360,7 @@ function ForecastSection({ forecast }: { forecast: ForecastData | null }) {
                       {p.pct_change}%
                     </span>
                   </div>
-                  <LineChart
+                  <AreaChart
                     points={p.points.map((pt) => ({
                       label: pt.day.slice(5),
                       value: pt.quantity,
@@ -461,7 +462,7 @@ function ProfitSection({
         </CardHeader>
         <CardContent>
           {daily.length >= 2 ? (
-            <LineChart
+            <AreaChart
               points={daily.map((d) => ({
                 label: d.period.slice(5),
                 value: d.revenue,
