@@ -5,7 +5,6 @@ import { usePathname } from 'next/navigation'
 import {
   LayoutDashboardIcon,
   PackageIcon,
-  ShoppingCartIcon,
   ChartPieIcon,
   SparklesIcon,
   CarrotIcon,
@@ -31,21 +30,25 @@ import { UserMenu } from '@/components/user-menu'
 import { YamchaLogo } from '@/components/yamcha-logo'
 import type { AppUser } from '@/lib/auth'
 
-const NAV_ITEMS = [
+// Sidebar navigation, grouped by what the pages are for:
+// Overview = home, Operations = daily stock & waste work,
+// Intelligence = analytics and forecasting over recorded data.
+const OVERVIEW_ITEMS = [
   { title: 'Dashboard', href: '/dashboard', icon: LayoutDashboardIcon },
-  { title: 'Products', href: '/products', icon: PackageIcon },
-  { title: 'Sales', href: '/sales', icon: ShoppingCartIcon },
-  { title: 'Analytics', href: '/analytics', icon: ChartPieIcon },
-  { title: 'AI Forecast', href: '/forecast', icon: SparklesIcon },
 ]
 
-// Person 3 inventory module (contract schema, dev-only route group)
-const INVENTORY_ITEMS = [
+const OPERATIONS_ITEMS = [
+  { title: 'Products', href: '/products', icon: PackageIcon },
   { title: 'Ingredients', href: '/ingredients', icon: CarrotIcon },
   { title: 'Recipes', href: '/recipes', icon: BookOpenIcon },
   { title: 'Inventory', href: '/inventory', icon: BoxesIcon },
   { title: 'Food Waste', href: '/waste', icon: Trash2Icon },
+]
+
+const INTELLIGENCE_ITEMS = [
   { title: 'Waste Prediction', href: '/waste-prediction', icon: SproutIcon },
+  { title: 'Analytics', href: '/analytics', icon: ChartPieIcon },
+  { title: 'AI Forecast', href: '/forecast', icon: SparklesIcon },
 ]
 
 export function AppSidebar({ user }: { user: AppUser }) {
@@ -77,10 +80,29 @@ export function AppSidebar({ user }: { user: AppUser }) {
 
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>Application</SidebarGroupLabel>
+          <SidebarGroupLabel>Overview</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {NAV_ITEMS.map((item) => (
+              {OVERVIEW_ITEMS.map((item) => (
+                <SidebarMenuItem key={item.href}>
+                  <SidebarMenuButton
+                    tooltip={item.title}
+                    isActive={pathname === item.href}
+                    render={<Link href={item.href} />}
+                  >
+                    <item.icon />
+                    <span>{item.title}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+        <SidebarGroup>
+          <SidebarGroupLabel>Operations</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {OPERATIONS_ITEMS.map((item) => (
                 <SidebarMenuItem key={item.href}>
                   <SidebarMenuButton
                     tooltip={item.title}
@@ -96,10 +118,10 @@ export function AppSidebar({ user }: { user: AppUser }) {
           </SidebarGroupContent>
         </SidebarGroup>
         <SidebarGroup>
-          <SidebarGroupLabel>Inventory (Person 3)</SidebarGroupLabel>
+          <SidebarGroupLabel>Intelligence</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {INVENTORY_ITEMS.map((item) => (
+              {INTELLIGENCE_ITEMS.map((item) => (
                 <SidebarMenuItem key={item.href}>
                   <SidebarMenuButton
                     tooltip={item.title}
