@@ -16,6 +16,13 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5432/postgres"
     cors_origins: str = "*"
 
+    # Demo mode: serve the deterministic simulated dataset through the
+    # in-memory repositories with no database. Every row is
+    # data_source='simulated' (except POSTed real rows), so the UI keeps
+    # its "Simulated data" badge. Meant for local demos before the
+    # Supabase credentials / Person 3's sales data exist.
+    demo_mode: bool = False
+
     # Stockout auto-notification tuning (assumption 6, confirmed thresholds)
     stockout_notification_threshold: int = 3
     stockout_lookback_days: int = 14

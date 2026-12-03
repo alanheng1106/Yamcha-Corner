@@ -13,9 +13,9 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
+from app import demo_data as fx
 from app.repositories.interfaces import DataSourceCounts
 from app.schemas.common import BIQueryParams
-from tests.fixtures import fixture_data as fx
 
 
 def _myt_day(ts: datetime) -> Any:

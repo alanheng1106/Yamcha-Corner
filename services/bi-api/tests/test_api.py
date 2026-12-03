@@ -11,13 +11,13 @@ from datetime import date, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
+from app import demo_data as fx
 from app.dependencies import (
     get_expenses_repo,
     get_sales_repo,
     get_stockout_repo,
 )
 from app.main import app
-from tests.fixtures import fixture_data as fx
 from tests.repositories_fixture import (
     FixtureExpensesRepository,
     FixtureSalesRepository,

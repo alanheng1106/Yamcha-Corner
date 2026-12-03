@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
+from app import demo_data as fx
 from app.schemas.common import BIQueryParams
-from tests.fixtures import fixture_data as fx
 from tests.repositories_fixture import (
     FixtureCacheRepository,
     FixtureExpensesRepository,

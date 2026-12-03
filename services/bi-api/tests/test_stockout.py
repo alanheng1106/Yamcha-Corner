@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
+from app import demo_data as fx
 from app.schemas.common import BIQueryParams
 from app.services.stockout import (
     DEFAULT_THRESHOLD,
@@ -11,7 +12,6 @@ from app.services.stockout import (
     check_and_notify,
     rank_stockouts,
 )
-from tests.fixtures import fixture_data as fx
 from tests.repositories_fixture import FixtureStockoutRepository
 
 

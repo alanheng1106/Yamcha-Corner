@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+from app import demo_data as fx
 from app.schemas.common import BIQueryParams
 from app.services.peak_hours import peak_hours
-from tests.fixtures import fixture_data as fx
 from tests.repositories_fixture import FixtureSalesRepository
 
 
