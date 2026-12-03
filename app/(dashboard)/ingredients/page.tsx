@@ -1,0 +1,377 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import type { Ingredient, Supplier } from "@/types/inventory";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
+import { toast } from "sonner";
+
+type FormState = {
+  name: string;
+  unit: string;
+  supplier_id: string;
+  cost_per_unit: string;
+  expiry_date: string;
+};
+
+const EMPTY_FORM: FormState = {
+  name: "",
+  unit: "",
+  supplier_id: "none",
+  cost_per_unit: "",
+  expiry_date: "",
+};
+
+const COMMON_UNITS = ["kg", "g", "L", "ml", "pc", "can", "pack"];
+
+export default function IngredientsPage() {
+  const [ingredients, setIngredients] = useState<Ingredient[]>([]);
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editing, setEditing] = useState<Ingredient | null>(null);
+  const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const [saving, setSaving] = useState(false);
+
+  const fetchData = useCallback(async () => {
+    setError(null);
+    const [{ data: ingData, error: ingError }, { data: supData, error: supError }] =
+      await Promise.all([
+        createClient().from("ingredients").select("*").order("name"),
+        createClient().from("suppliers").select("id, name").order("name"),
+      ]);
+
+    if (ingError) setError(ingError.message);
+    else setIngredients(ingData ?? []);
+    if (supError) toast.error("Could not load suppliers", { description: supError.message });
+    else setSuppliers(supData ?? []);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return ingredients;
+    return ingredients.filter((i) => i.name.toLowerCase().includes(q));
+  }, [ingredients, search]);
+
+  function openAdd() {
+    setEditing(null);
+    setForm(EMPTY_FORM);
+    setDialogOpen(true);
+  }
+
+  function openEdit(ingredient: Ingredient) {
+    setEditing(ingredient);
+    setForm({
+      name: ingredient.name,
+      unit: ingredient.unit,
+      supplier_id: ingredient.supplier_id ?? "none",
+      cost_per_unit: String(ingredient.cost_per_unit),
+      expiry_date: ingredient.expiry_date ?? "",
+    });
+    setDialogOpen(true);
+  }
+
+  function validate(): string | null {
+    if (!form.name.trim()) return "Name is required.";
+    if (!form.unit.trim()) return "Unit is required (e.g. kg, pc).";
+    const cost = Number(form.cost_per_unit);
+    if (!form.cost_per_unit || Number.isNaN(cost) || cost < 0)
+      return "Cost per unit must be a number of 0 or more.";
+    return null;
+  }
+
+  async function handleSave() {
+    const validationError = validate();
+    if (validationError) {
+      toast.error(validationError);
+      return;
+    }
+
+    setSaving(true);
+    const payload = {
+      name: form.name.trim(),
+      unit: form.unit.trim(),
+      supplier_id: form.supplier_id === "none" ? null : form.supplier_id,
+      cost_per_unit: Number(form.cost_per_unit),
+      expiry_date: form.expiry_date || null,
+    };
+
+    const { error: saveError } = editing
+      ? await createClient().from("ingredients").update(payload).eq("id", editing.id)
+      : await createClient().from("ingredients").insert(payload);
+
+    if (saveError) {
+      toast.error("Could not save ingredient", { description: saveError.message });
+      setSaving(false);
+      return;
+    }
+
+    // New ingredients start with an inventory row (quantity 0) at the main branch,
+    // so stock operations work right away.
+    if (!editing) {
+      const { data: branch } = await createClient()
+        .from("branches")
+        .select("id")
+        .limit(1)
+        .single();
+      const { data: created } = await createClient()
+        .from("ingredients")
+        .select("id")
+        .eq("name", payload.name)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (branch && created) {
+        await createClient().rpc("create_inventory_row", {
+          p_ingredient_id: created.id,
+          p_branch_id: branch.id,
+          p_quantity: 0,
+          p_reorder_level: 0,
+        });
+      }
+    }
+
+    toast.success(editing ? "Ingredient updated" : "Ingredient added");
+    setDialogOpen(false);
+    setSaving(false);
+    fetchData();
+  }
+
+  async function handleDelete(ingredient: Ingredient) {
+    if (!confirm(`Delete "${ingredient.name}"? This also removes its inventory and recipe links.`)) {
+      return;
+    }
+    const { error: deleteError } = await createClient()
+      .from("ingredients")
+      .delete()
+      .eq("id", ingredient.id);
+    if (deleteError) {
+      toast.error("Could not delete ingredient", { description: deleteError.message });
+      return;
+    }
+    toast.success("Ingredient deleted");
+    fetchData();
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold">Ingredients</h1>
+          <p className="mt-1 text-sm text-zinc-500">
+            Manage raw ingredients, costs, and expiry dates.
+          </p>
+        </div>
+        <Button onClick={openAdd}>Add Ingredient</Button>
+      </div>
+
+      <Input
+        placeholder="Search ingredients..."
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        className="max-w-sm"
+      />
+
+      {error && (
+        <div className="rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          Could not load ingredients: {error}
+        </div>
+      )}
+
+      {loading ? (
+        <p className="py-12 text-center text-zinc-500">Loading ingredients...</p>
+      ) : filtered.length === 0 ? (
+        <div className="rounded-md border border-dashed p-12 text-center">
+          <p className="font-medium">
+            {search ? "No ingredients match your search." : "No ingredients yet."}
+          </p>
+          {!search && (
+            <Button variant="outline" className="mt-4" onClick={openAdd}>
+              Add your first ingredient
+            </Button>
+          )}
+        </div>
+      ) : (
+        <div className="rounded-md border">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name</TableHead>
+                <TableHead>Unit</TableHead>
+                <TableHead className="text-right">Cost / Unit (RM)</TableHead>
+                <TableHead>Supplier</TableHead>
+                <TableHead>Expiry</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filtered.map((ingredient) => (
+                <TableRow key={ingredient.id}>
+                  <TableCell className="font-medium">{ingredient.name}</TableCell>
+                  <TableCell>{ingredient.unit}</TableCell>
+                  <TableCell className="text-right">
+                    {Number(ingredient.cost_per_unit).toFixed(2)}
+                  </TableCell>
+                  <TableCell>
+                    {suppliers.find((s) => s.id === ingredient.supplier_id)?.name ?? "—"}
+                  </TableCell>
+                  <TableCell>
+                    <ExpiryCell date={ingredient.expiry_date} />
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="mr-2"
+                      onClick={() => openEdit(ingredient)}
+                    >
+                      Edit
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="text-red-600 hover:text-red-700"
+                      onClick={() => handleDelete(ingredient)}
+                    >
+                      Delete
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{editing ? "Edit Ingredient" : "Add Ingredient"}</DialogTitle>
+            <DialogDescription>
+              Ingredient costs are used to calculate product costs and waste value.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="name">Name</Label>
+              <Input
+                id="name"
+                placeholder="e.g. Chicken"
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="unit">Unit</Label>
+                <Input
+                  id="unit"
+                  placeholder="e.g. kg"
+                  list="common-units"
+                  value={form.unit}
+                  onChange={(e) => setForm({ ...form, unit: e.target.value })}
+                />
+                <datalist id="common-units">
+                  {COMMON_UNITS.map((u) => (
+                    <option key={u} value={u} />
+                  ))}
+                </datalist>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="cost">Cost per unit (RM)</Label>
+                <Input
+                  id="cost"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="e.g. 9.50"
+                  value={form.cost_per_unit}
+                  onChange={(e) => setForm({ ...form, cost_per_unit: e.target.value })}
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>Supplier</Label>
+              <Select
+                value={form.supplier_id}
+                onValueChange={(value) => setForm({ ...form, supplier_id: value ?? "none" })}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Select supplier" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">No supplier</SelectItem>
+                  {suppliers.map((s) => (
+                    <SelectItem key={s.id} value={s.id}>
+                      {s.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="expiry">Expiry date (optional)</Label>
+              <Input
+                id="expiry"
+                type="date"
+                value={form.expiry_date}
+                onChange={(e) => setForm({ ...form, expiry_date: e.target.value })}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={saving}>
+              Cancel
+            </Button>
+            <Button onClick={handleSave} disabled={saving}>
+              {saving ? "Saving..." : editing ? "Save Changes" : "Add Ingredient"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function ExpiryCell({ date }: { date: string | null }) {
+  if (!date) return <span className="text-zinc-400">—</span>;
+  const expiry = new Date(date + "T00:00:00");
+  const daysLeft = Math.ceil((expiry.getTime() - Date.now()) / 86400000);
+  if (daysLeft < 0) return <Badge variant="destructive">Expired</Badge>;
+  if (daysLeft <= 7) return <Badge className="bg-amber-100 text-amber-800">{daysLeft}d left</Badge>;
+  return <span>{date}</span>;
+}

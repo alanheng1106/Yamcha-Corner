@@ -11,17 +11,23 @@ import { createClient } from '@/lib/supabase/server'
 export async function DashboardCards() {
   const supabase = await createClient()
 
+  // Contract tables (docs/DATA_CONTRACT.md): sales -> sales_transactions,
+  // waste -> food_waste_records, categories -> distinct product categories.
   const [
     { count: productCount },
     { count: saleCount },
     { count: wasteCount },
-    { data: categories },
+    { data: products },
   ] = await Promise.all([
     supabase.from('products').select('id', { count: 'exact', head: true }),
-    supabase.from('sales').select('id', { count: 'exact', head: true }),
-    supabase.from('waste_records').select('id', { count: 'exact', head: true }),
-    supabase.from('categories').select('name'),
+    supabase.from('sales_transactions').select('id', { count: 'exact', head: true }),
+    supabase.from('food_waste_records').select('id', { count: 'exact', head: true }),
+    supabase.from('products').select('category'),
   ])
+
+  const categoryCount = new Set(
+    (products ?? []).map((p) => p.category).filter(Boolean)
+  ).size
 
   const stats = [
     { title: 'Products', value: productCount ?? 0, icon: PackageIcon },
@@ -29,7 +35,7 @@ export async function DashboardCards() {
     { title: 'Waste records', value: wasteCount ?? 0, icon: Trash2Icon },
     {
       title: 'Categories',
-      value: categories?.length ?? 0,
+      value: categoryCount,
       icon: LayersIcon,
     },
   ]
