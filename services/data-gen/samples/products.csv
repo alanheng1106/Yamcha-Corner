@@ -1,0 +1,16 @@
+id,name,category,selling_price,unit_cost,is_active
+43182bdb-2821-5e77-8167-1eeeb2c80c4e,Roti Canai,Breakfast,2.0,0.84,True
+14aa97e0-787b-5c4b-b9bb-f3a711c05ed2,Teh Tarik,Drinks,2.5,0.39,True
+4fdf12c2-5954-5fe0-bc7f-102e53d2d9b7,Nasi Lemak,Rice,6.0,3.4,True
+9726b3d9-0c4f-599f-82ee-98c742976ed3,Mee Goreng Mamak,Noodles,7.0,1.82,True
+0648b866-6eb7-5e23-8e5c-225948bca99e,Maggi Goreng,Noodles,6.5,2.25,True
+3710f769-442e-5084-89bc-bbcfbef89aef,Nasi Goreng,Rice,7.0,2.65,True
+56cd8857-f63d-58e8-99b0-fed1a922b56d,Murtabak,Breakfast,8.0,6.4,True
+68ae70d8-b96b-5e85-87a8-d04a46b8485f,Kopi O,Drinks,2.0,0.46,True
+2f006f9d-6ab8-5f2c-9fd8-e881ffb61ee2,Milo Ais,Drinks,3.5,0.65,True
+8836f368-1153-582a-8e61-3ff6480ef30a,Teh O Ais,Drinks,2.5,0.36,True
+22d73847-4e59-5af7-bccd-6114a03d43ef,Ayam Goreng,Rice,8.5,3.0,True
+8cb0667d-6f87-5a17-b29d-5c3cd05b100c,Roti Telur,Breakfast,3.0,1.37,True
+8e74acb1-a78a-5d2b-8f6d-59a7e5ed5f8c,Nasi Kandar Plate,Rice,12.0,3.1,True
+f332eb63-8c8b-554a-8151-1f1cba44607b,Thosai,Breakfast,2.5,0.4,True
+a9d5de51-8c90-524c-a92f-5cf0f7292c5b,Chapati,Breakfast,2.5,0.52,True

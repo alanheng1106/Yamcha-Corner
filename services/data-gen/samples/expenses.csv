@@ -1,0 +1,59 @@
+id,branch_id,category,amount,expense_date,description,data_source
+9fe81aa7-9afe-4d57-8d64-ab193203cffe,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,445.5,2026-11-20,Ingredient purchase from Fresh Farm Poultry Sdn Bhd,simulated
+f7a3d778-4724-498f-96b1-f406a3b1a036,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,78.0,2026-11-20,Ingredient purchase from Spice & Flour Trading,simulated
+dfe0da1c-adf1-47b4-bcc7-eee49349a780,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,907.73,2026-11-21,Ingredient purchase from Fresh Farm Poultry Sdn Bhd,simulated
+ef3b613d-df6d-47d4-8ad4-ce1ef1834348,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,327.6,2026-11-21,Ingredient purchase from Mamak Beverages Distributor,simulated
+50df9b83-4190-41ae-87bd-47ecadb058a5,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,530.04,2026-11-21,Ingredient purchase from Spice & Flour Trading,simulated
+209e4ece-4eb2-4f09-8eb4-fe6555becaa6,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,324.0,2026-11-22,Ingredient purchase from Spice & Flour Trading,simulated
+d6e04bb9-2b1b-4f3b-a93a-3312f4695450,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,222.75,2026-11-22,Ingredient purchase from Fresh Farm Poultry Sdn Bhd,simulated
+81ca665f-e665-4e0c-95c1-cf6cddbe6ad7,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,86.4,2026-11-22,Ingredient purchase from Green Valley Veg Supply,simulated
+4891fb69-e672-4a36-b3df-58b741d0b7c0,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,135.13,2026-11-22,Ingredient purchase from Mamak Beverages Distributor,simulated
+b20bfe76-858e-470a-9b27-effc2e3a974f,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,453.86,2026-11-23,Ingredient purchase from Fresh Farm Poultry Sdn Bhd,simulated
+24ba19e6-074e-4dae-98e4-cb1342299b34,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,85.45,2026-11-23,Ingredient purchase from Green Valley Veg Supply,simulated
+c2205df9-954e-4fd7-808b-93548589f3ad,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,163.8,2026-11-23,Ingredient purchase from Mamak Beverages Distributor,simulated
+34346eb7-ea43-4823-a112-8a591f2e08dd,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,78.0,2026-11-23,Ingredient purchase from Spice & Flour Trading,simulated
+fa0850b5-1d5a-4e34-8a48-9e0ee82b31c0,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,222.75,2026-11-24,Ingredient purchase from Fresh Farm Poultry Sdn Bhd,simulated
+9853db9e-1d7c-445a-859c-13c7dfeedc44,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,159.6,2026-11-24,Ingredient purchase from Green Valley Veg Supply,simulated
+94466cd0-1016-466d-8701-f365101cfe91,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,226.02,2026-11-24,Ingredient purchase from Spice & Flour Trading,simulated
+07052259-ec4b-4ea1-989c-84f35cd4b853,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,54.0,2026-11-24,Ingredient purchase from Mamak Beverages Distributor,simulated
+6faecd86-d273-4196-8550-75f477bea82e,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,345.42,2026-11-25,Ingredient purchase from Spice & Flour Trading,simulated
+3766c787-bd1e-4cf8-a294-bea5e4bfafe9,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,222.75,2026-11-25,Ingredient purchase from Fresh Farm Poultry Sdn Bhd,simulated
+b2a3f1b0-796f-4ee6-a7c9-5750b998f224,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,86.4,2026-11-25,Ingredient purchase from Green Valley Veg Supply,simulated
+19134dfc-f4c3-496a-b111-18db988dcbe5,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,303.37,2026-11-25,Ingredient purchase from Mamak Beverages Distributor,simulated
+db3e79e3-c4bd-4986-af91-9d275ff2f7d5,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,907.73,2026-11-26,Ingredient purchase from Fresh Farm Poultry Sdn Bhd,simulated
+31df76e3-16b2-4197-957a-80a2cc64d158,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,163.8,2026-11-26,Ingredient purchase from Mamak Beverages Distributor,simulated
+3ffedfcd-b7a7-4bae-b944-4c3aec420b29,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,198.6,2026-11-26,Ingredient purchase from Spice & Flour Trading,simulated
+b522dc8f-0404-4a53-922e-70a059697531,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,99.0,2026-11-26,Ingredient purchase from Green Valley Veg Supply,simulated
+ea35e2a0-52f5-49e0-b5f4-227d39301699,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,550.02,2026-11-27,Ingredient purchase from Spice & Flour Trading,simulated
+ac7c13da-3d52-48d8-8e08-64b360dbb181,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,632.35,2026-11-27,Ingredient purchase from Fresh Farm Poultry Sdn Bhd,simulated
+a441dc97-7ec2-4e20-b049-68553421011d,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,85.45,2026-11-27,Ingredient purchase from Green Valley Veg Supply,simulated
+4f75b17e-a59a-44b5-97ed-75e92e2f996b,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,135.13,2026-11-27,Ingredient purchase from Mamak Beverages Distributor,simulated
+f36f851a-78d1-401a-96f5-572e724159d0,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,676.61,2026-11-28,Ingredient purchase from Fresh Farm Poultry Sdn Bhd,simulated
+2f81b71d-fee5-4af1-b98a-96f231c71af1,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,313.2,2026-11-28,Ingredient purchase from Green Valley Veg Supply,simulated
+e22b7a1b-170a-4c47-822f-972f72866435,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,289.8,2026-11-28,Ingredient purchase from Mamak Beverages Distributor,simulated
+a25bfd67-a5aa-4269-8725-2f4a94856d4e,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,156.0,2026-11-28,Ingredient purchase from Spice & Flour Trading,simulated
+1330783e-0317-41b5-9f44-9e48ee978668,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,676.61,2026-11-29,Ingredient purchase from Fresh Farm Poultry Sdn Bhd,simulated
+4c28e844-53ce-4ac4-8345-5c72d786e617,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,466.02,2026-11-29,Ingredient purchase from Spice & Flour Trading,simulated
+54f3bff7-653e-4921-a335-4dff8b3452ee,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,140.4,2026-11-29,Ingredient purchase from Green Valley Veg Supply,simulated
+434c8ce7-db45-422e-9ad1-612b6d88fd3a,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,231.37,2026-11-29,Ingredient purchase from Mamak Beverages Distributor,simulated
+05e4b3a8-5f9b-4578-a5e7-f71c094582b4,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,139.57,2026-11-30,Ingredient purchase from Mamak Beverages Distributor,simulated
+651a0ec1-9f2e-414f-a066-c5a11bda2bf0,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,226.02,2026-11-30,Ingredient purchase from Spice & Flour Trading,simulated
+eea3e137-35ab-4afe-b0b7-751a27a7c5ec,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,rent,4659.84,2026-12-01,Monthly shop rent,simulated
+ea7b6e7b-d1ef-4c88-8be0-f5bcc33f4fb7,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,salary,10292.01,2026-12-01,Staff salaries (4 kitchen + 2 floor),simulated
+683d49a2-7717-4c63-9480-e65d0c2c5de4,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,utilities,1331.29,2026-12-01,TNB electricity + water,simulated
+405dee9b-fcca-4e95-8a22-26a36ed173e8,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,marketing,420.14,2026-12-01,Social media ads,simulated
+6459b7c0-66ce-49e1-8790-fce770ece67a,f52daf0c-3a90-57c6-a514-1a669d7d7705,rent,3400.95,2026-12-01,Monthly shop rent,simulated
+4a2026eb-44d1-4a24-94d3-e6ea745a609f,f52daf0c-3a90-57c6-a514-1a669d7d7705,salary,8903.03,2026-12-01,Staff salaries (4 kitchen + 2 floor),simulated
+ff64db22-d1d8-4d30-bbed-7129d81a2158,f52daf0c-3a90-57c6-a514-1a669d7d7705,utilities,1000.57,2026-12-01,TNB electricity + water,simulated
+87023f5f-8957-42c1-9434-43f7601b9526,f52daf0c-3a90-57c6-a514-1a669d7d7705,marketing,300.4,2026-12-01,Social media ads,simulated
+e8079d8c-2de7-4302-ba53-620045bfe5a6,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,453.86,2026-12-01,Ingredient purchase from Fresh Farm Poultry Sdn Bhd,simulated
+625e2680-eec9-4410-ac48-124c478bbd3b,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,240.0,2026-12-01,Ingredient purchase from Spice & Flour Trading,simulated
+9cfdbd7b-7bc2-45a8-93ec-b96d5ad05de6,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,221.66,2026-12-01,Ingredient purchase from Green Valley Veg Supply,simulated
+e6144261-7d6b-4e34-b9b9-a7e8cb5e7720,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,163.8,2026-12-01,Ingredient purchase from Mamak Beverages Distributor,simulated
+2a3ea851-2d80-4758-9136-1297d523968f,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,466.02,2026-12-02,Ingredient purchase from Spice & Flour Trading,simulated
+4a51dec6-2041-4db4-b965-37a11edc204f,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,478.75,2026-12-02,Ingredient purchase from Fresh Farm Poultry Sdn Bhd,simulated
+bd0104eb-dd26-4c08-b864-1c8192b64e7a,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,86.4,2026-12-02,Ingredient purchase from Green Valley Veg Supply,simulated
+765877fb-9836-45a1-8d39-2cfa37aa0484,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,121.57,2026-12-02,Ingredient purchase from Mamak Beverages Distributor,simulated
+4b5770f7-fe0c-49a2-a57e-e93e3c640ba9,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,830.21,2026-12-03,Ingredient purchase from Fresh Farm Poultry Sdn Bhd,simulated
+eff67236-28b7-4592-9eff-731791d46236,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,68.4,2026-12-03,Ingredient purchase from Green Valley Veg Supply,simulated
+6aa3af39-ca2d-45b1-92f2-a2257222904b,cf4ae49a-eb1a-5367-ac8f-c9549fa3af16,ingredients,72.0,2026-12-03,Ingredient purchase from Mamak Beverages Distributor,simulated
