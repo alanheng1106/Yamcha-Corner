@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { BoxesIcon } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { Ingredient } from "@/types/inventory";
@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { TableSkeleton } from "@/components/table-skeleton";
+import { SortableTableHead, sortRows } from "@/components/sortable-table-head";
 import { DataTablePagination } from "@/components/data-table-pagination";
 import { RowActions } from "@/components/row-actions";
 import { Input } from "@/components/ui/input";
@@ -79,6 +80,8 @@ export default function InventoryPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
+  const [sortColumn, setSortColumn] = useState<string | null>(null);
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
 
   const [action, setAction] = useState<StockAction | null>(null);
   const [selected, setSelected] = useState<InventoryRow | null>(null);
@@ -125,10 +128,29 @@ export default function InventoryPage() {
     fetchData();
   }, [fetchData]);
 
+  const sortedRows = useMemo(() => {
+    const withName = rows.map((r) => ({
+      ...r,
+      ingredient_name: r.ingredient?.name ?? "Unknown ingredient",
+      unit: r.ingredient?.unit ?? "—",
+    }));
+    if (!sortColumn) return withName;
+    return sortRows(withName, sortColumn, sortDirection);
+  }, [rows, sortColumn, sortDirection]);
+
+  function handleSort(column: string) {
+    if (sortColumn === column) {
+      setSortDirection((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSortColumn(column);
+      setSortDirection("asc");
+    }
+  }
+
   const ROWS_PER_PAGE = 10;
-  const pageCount = Math.ceil(rows.length / ROWS_PER_PAGE);
+  const pageCount = Math.ceil(sortedRows.length / ROWS_PER_PAGE);
   const safePage = Math.min(page, Math.max(pageCount, 1));
-  const pagedRows = rows.slice(
+  const pagedRows = sortedRows.slice(
     (safePage - 1) * ROWS_PER_PAGE,
     safePage * ROWS_PER_PAGE
   );
@@ -288,12 +310,12 @@ export default function InventoryPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Ingredient</TableHead>
-                  <TableHead>Unit</TableHead>
-                  <TableHead className="text-right">Quantity</TableHead>
-                  <TableHead className="text-right">Reorder Level</TableHead>
+                  <SortableTableHead column="ingredient_name" label="Ingredient" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} />
+                  <SortableTableHead column="unit" label="Unit" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} />
+                  <SortableTableHead column="quantity" label="Quantity" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} align="right" />
+                  <SortableTableHead column="reorder_level" label="Reorder Level" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} align="right" />
                   <TableHead>Status</TableHead>
-                  <TableHead>Updated</TableHead>
+                  <SortableTableHead column="updated_at" label="Updated" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} />
                   <TableHead className="w-12" />
                 </TableRow>
               </TableHeader>
@@ -345,7 +367,7 @@ export default function InventoryPage() {
             page={safePage}
             pageCount={pageCount}
             rowsPerPage={ROWS_PER_PAGE}
-            totalRows={rows.length}
+            totalRows={sortedRows.length}
             rowsLabel="ingredients"
             onPageChange={setPage}
           />

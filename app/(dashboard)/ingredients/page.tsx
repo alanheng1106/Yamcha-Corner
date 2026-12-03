@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { TableSkeleton } from "@/components/table-skeleton";
+import { SortableTableHead, sortRows } from "@/components/sortable-table-head";
 import { DatePicker } from "@/components/date-picker";
 import { DataTableToolbar } from "@/components/data-table-toolbar";
 import { DataTablePagination } from "@/components/data-table-pagination";
@@ -65,6 +66,8 @@ export default function IngredientsPage() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [sortColumn, setSortColumn] = useState<string | null>(null);
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Ingredient | null>(null);
@@ -96,10 +99,29 @@ export default function IngredientsPage() {
     return ingredients.filter((i) => i.name.toLowerCase().includes(q));
   }, [ingredients, search]);
 
+  const sorted = useMemo(() => {
+    // enrich with supplier name so the Supplier column can sort
+    const withSupplier = filtered.map((i) => ({
+      ...i,
+      supplier_name: suppliers.find((s) => s.id === i.supplier_id)?.name ?? "—",
+    }));
+    if (!sortColumn) return withSupplier;
+    return sortRows(withSupplier, sortColumn, sortDirection);
+  }, [filtered, sortColumn, sortDirection, suppliers]);
+
+  function handleSort(column: string) {
+    if (sortColumn === column) {
+      setSortDirection((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSortColumn(column);
+      setSortDirection("asc");
+    }
+  }
+
   const ROWS_PER_PAGE = 10;
-  const pageCount = Math.ceil(filtered.length / ROWS_PER_PAGE);
+  const pageCount = Math.ceil(sorted.length / ROWS_PER_PAGE);
   const safePage = Math.min(page, Math.max(pageCount, 1));
-  const paged = filtered.slice(
+  const paged = sorted.slice(
     (safePage - 1) * ROWS_PER_PAGE,
     safePage * ROWS_PER_PAGE
   );
@@ -250,11 +272,11 @@ export default function IngredientsPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Unit</TableHead>
-                  <TableHead className="text-right">Cost / Unit (RM)</TableHead>
-                  <TableHead>Supplier</TableHead>
-                  <TableHead>Expiry</TableHead>
+                  <SortableTableHead column="name" label="Name" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} />
+                  <SortableTableHead column="unit" label="Unit" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} />
+                  <SortableTableHead column="cost_per_unit" label="Cost / Unit (RM)" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} align="right" />
+                  <SortableTableHead column="supplier_name" label="Supplier" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} />
+                  <SortableTableHead column="expiry_date" label="Expiry" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} />
                   <TableHead className="w-12" />
                 </TableRow>
               </TableHeader>
@@ -293,7 +315,7 @@ export default function IngredientsPage() {
           <DataTablePagination
             page={safePage}
             pageCount={pageCount}
-            totalRows={filtered.length}
+            totalRows={sorted.length}
             rowsLabel="ingredients"
             rowsPerPage={ROWS_PER_PAGE}
             onPageChange={setPage}

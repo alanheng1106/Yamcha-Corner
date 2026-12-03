@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { TableSkeleton } from "@/components/table-skeleton";
+import { SortableTableHead, sortRows } from "@/components/sortable-table-head";
 import { DataTableToolbar } from "@/components/data-table-toolbar";
 import { DataTablePagination } from "@/components/data-table-pagination";
 import { RowActions } from "@/components/row-actions";
@@ -57,6 +58,8 @@ export default function ProductsPage() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [sortColumn, setSortColumn] = useState<string | null>(null);
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
@@ -104,10 +107,24 @@ export default function ProductsPage() {
     );
   }, [products, search]);
 
+  const sorted = useMemo(() => {
+    if (!sortColumn) return filtered;
+    return sortRows(filtered, sortColumn, sortDirection);
+  }, [filtered, sortColumn, sortDirection]);
+
+  function handleSort(column: string) {
+    if (sortColumn === column) {
+      setSortDirection((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSortColumn(column);
+      setSortDirection("asc");
+    }
+  }
+
   const ROWS_PER_PAGE = 10;
-  const pageCount = Math.ceil(filtered.length / ROWS_PER_PAGE);
+  const pageCount = Math.ceil(sorted.length / ROWS_PER_PAGE);
   const safePage = Math.min(page, Math.max(pageCount, 1));
-  const paged = filtered.slice(
+  const paged = sorted.slice(
     (safePage - 1) * ROWS_PER_PAGE,
     safePage * ROWS_PER_PAGE
   );
@@ -246,12 +263,12 @@ export default function ProductsPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Category</TableHead>
-                  <TableHead className="text-right">Selling Price (RM)</TableHead>
-                  <TableHead className="text-right">Unit Cost (RM)</TableHead>
-                  <TableHead className="text-right">Gross Margin</TableHead>
-                  <TableHead>Status</TableHead>
+                  <SortableTableHead column="name" label="Name" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} />
+                  <SortableTableHead column="category" label="Category" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} />
+                  <SortableTableHead column="selling_price" label="Selling Price (RM)" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} align="right" />
+                  <SortableTableHead column="unit_cost" label="Unit Cost (RM)" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} align="right" />
+                  <SortableTableHead column="recipe_count" label="Recipe Rows" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} align="right" />
+                  <SortableTableHead column="is_active" label="Status" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} />
                   <TableHead className="w-12" />
                 </TableRow>
               </TableHeader>
@@ -305,7 +322,7 @@ export default function ProductsPage() {
           <DataTablePagination
             page={safePage}
             pageCount={pageCount}
-            totalRows={filtered.length}
+            totalRows={sorted.length}
             rowsLabel="products"
             rowsPerPage={ROWS_PER_PAGE}
             onPageChange={setPage}

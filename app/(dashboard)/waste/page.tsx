@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { TableSkeleton } from "@/components/table-skeleton";
+import { SortableTableHead, sortRows } from "@/components/sortable-table-head";
 import { DatePicker } from "@/components/date-picker";
 import { DataTablePagination } from "@/components/data-table-pagination";
 import { Input } from "@/components/ui/input";
@@ -91,6 +92,8 @@ export default function WastePage() {
   const [search, setSearch] = useState("");
   const [reasonFilter, setReasonFilter] = useState("all");
   const [page, setPage] = useState(1);
+  const [sortColumn, setSortColumn] = useState<string | null>(null);
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
 
   const fetchData = useCallback(async () => {
     setError(null);
@@ -141,10 +144,28 @@ export default function WastePage() {
     });
   }, [records, search, reasonFilter]);
 
+  const sorted = useMemo(() => {
+    const withName = filtered.map((r) => ({
+      ...r,
+      ingredient_name: r.ingredient?.name ?? "Unknown",
+    }));
+    if (!sortColumn) return withName;
+    return sortRows(withName, sortColumn, sortDirection);
+  }, [filtered, sortColumn, sortDirection]);
+
+  function handleSort(column: string) {
+    if (sortColumn === column) {
+      setSortDirection((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSortColumn(column);
+      setSortDirection("asc");
+    }
+  }
+
   const ROWS_PER_PAGE = 10;
-  const pageCount = Math.ceil(filtered.length / ROWS_PER_PAGE);
+  const pageCount = Math.ceil(sorted.length / ROWS_PER_PAGE);
   const safePage = Math.min(page, Math.max(pageCount, 1));
-  const paged = filtered.slice(
+  const paged = sorted.slice(
     (safePage - 1) * ROWS_PER_PAGE,
     safePage * ROWS_PER_PAGE
   );
@@ -328,11 +349,11 @@ export default function WastePage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Ingredient</TableHead>
-                  <TableHead className="text-right">Quantity</TableHead>
-                  <TableHead>Reason</TableHead>
-                  <TableHead className="text-right">RM Value</TableHead>
+                  <SortableTableHead column="waste_date" label="Date" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} />
+                  <SortableTableHead column="ingredient_name" label="Ingredient" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} />
+                  <SortableTableHead column="quantity" label="Quantity" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} align="right" />
+                  <SortableTableHead column="reason" label="Reason" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} />
+                  <SortableTableHead column="estimated_cost" label="RM Value" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} align="right" />
                   <TableHead>Source</TableHead>
                 </TableRow>
               </TableHeader>
@@ -366,7 +387,7 @@ export default function WastePage() {
             page={safePage}
             pageCount={pageCount}
             rowsPerPage={ROWS_PER_PAGE}
-            totalRows={filtered.length}
+            totalRows={sorted.length}
             rowsLabel="records"
             onPageChange={setPage}
           />
