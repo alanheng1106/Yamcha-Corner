@@ -12,13 +12,26 @@ git reset --hard origin/main
 echo "==> Installing dependencies..."
 npm ci
 
+# BI API venv (first deploy creates it; idempotent afterwards)
+if [ ! -d services/bi-api/venv ]; then
+  echo "==> Creating BI API venv..."
+  python3 -m venv services/bi-api/venv
+fi
+services/bi-api/venv/bin/pip install -q -r services/bi-api/requirements.txt
+
+# BI API env: defaults to demo mode if the server has no .env yet
+if [ ! -f services/bi-api/.env ]; then
+  echo "==> No services/bi-api/.env found — writing DEMO_MODE=true default"
+  printf 'DEMO_MODE=true\n' > services/bi-api/.env
+fi
+
 echo "==> Building..."
 npm run build
 
-echo "==> Restarting app..."
-# Restarts the running app, or starts it if PM2 has no record of it
+echo "==> Restarting app + BI API..."
+# Restarts the running processes, or starts them if PM2 has no record
 # (e.g. after `pm2 delete` or a fresh clone).
-pm2 restart yamcha 2>/dev/null || pm2 start npm --name yamcha -- run start
+pm2 restart yamcha yamcha-bi-api 2>/dev/null || pm2 start ecosystem.config.cjs
 pm2 save
 
 echo "==> Deployed."
