@@ -7,6 +7,9 @@ import type { Ingredient, Supplier } from "@/types/inventory";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
+import { DataTableToolbar } from "@/components/data-table-toolbar";
+import { DataTableFooter } from "@/components/data-table-footer";
+import { RowActions } from "@/components/row-actions";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -199,21 +202,20 @@ export default function IngredientsPage() {
         <Button onClick={openAdd}>Add Ingredient</Button>
       </PageHeader>
 
-      <Input
+      <DataTableToolbar
+        searchValue={search}
+        onSearchChange={setSearch}
         placeholder="Search ingredients..."
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        className="max-w-sm"
       />
 
       {error && (
-        <div className="rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        <div className="rounded-md border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive">
           Could not load ingredients: {error}
         </div>
       )}
 
       {loading ? (
-        <p className="py-12 text-center text-zinc-500">Loading ingredients...</p>
+        <p className="py-12 text-center text-muted-foreground">Loading ingredients...</p>
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={CarrotIcon}
@@ -232,54 +234,56 @@ export default function IngredientsPage() {
           }
         />
       ) : (
-        <div className="rounded-md border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Unit</TableHead>
-                <TableHead className="text-right">Cost / Unit (RM)</TableHead>
-                <TableHead>Supplier</TableHead>
-                <TableHead>Expiry</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filtered.map((ingredient) => (
-                <TableRow key={ingredient.id}>
-                  <TableCell className="font-medium">{ingredient.name}</TableCell>
-                  <TableCell>{ingredient.unit}</TableCell>
-                  <TableCell className="text-right">
-                    {Number(ingredient.cost_per_unit).toFixed(2)}
-                  </TableCell>
-                  <TableCell>
-                    {suppliers.find((s) => s.id === ingredient.supplier_id)?.name ?? "—"}
-                  </TableCell>
-                  <TableCell>
-                    <ExpiryCell date={ingredient.expiry_date} />
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="mr-2"
-                      onClick={() => openEdit(ingredient)}
-                    >
-                      Edit
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="text-red-600 hover:text-red-700"
-                      onClick={() => handleDelete(ingredient)}
-                    >
-                      Delete
-                    </Button>
-                  </TableCell>
+        <div className="space-y-2">
+          <div className="overflow-hidden rounded-md border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Unit</TableHead>
+                  <TableHead className="text-right">Cost / Unit (RM)</TableHead>
+                  <TableHead>Supplier</TableHead>
+                  <TableHead>Expiry</TableHead>
+                  <TableHead className="w-12" />
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {filtered.map((ingredient) => (
+                  <TableRow key={ingredient.id}>
+                    <TableCell className="font-medium">{ingredient.name}</TableCell>
+                    <TableCell>{ingredient.unit}</TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {Number(ingredient.cost_per_unit).toFixed(2)}
+                    </TableCell>
+                    <TableCell>
+                      {suppliers.find((s) => s.id === ingredient.supplier_id)?.name ?? "—"}
+                    </TableCell>
+                    <TableCell>
+                      <ExpiryCell date={ingredient.expiry_date} />
+                    </TableCell>
+                    <TableCell>
+                      <RowActions
+                        label={ingredient.name}
+                        actions={[
+                          { label: "Edit", onSelect: () => openEdit(ingredient) },
+                          {
+                            label: "Delete",
+                            onSelect: () => handleDelete(ingredient),
+                            destructive: true,
+                          },
+                        ]}
+                      />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+          <DataTableFooter
+            filteredCount={filtered.length}
+            totalCount={ingredients.length}
+            totalLabel="ingredients"
+          />
         </div>
       )}
 

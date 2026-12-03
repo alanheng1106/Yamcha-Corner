@@ -6,6 +6,9 @@ import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
+import { DataTableToolbar } from "@/components/data-table-toolbar";
+import { DataTableFooter } from "@/components/data-table-footer";
+import { RowActions } from "@/components/row-actions";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -196,21 +199,20 @@ export default function ProductsPage() {
         <Button onClick={openAdd}>Add Product</Button>
       </PageHeader>
 
-      <Input
+      <DataTableToolbar
+        searchValue={search}
+        onSearchChange={setSearch}
         placeholder="Search products..."
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        className="max-w-sm"
       />
 
       {error && (
-        <div className="rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        <div className="rounded-md border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive">
           Could not load products: {error}
         </div>
       )}
 
       {loading ? (
-        <p className="py-12 text-center text-zinc-500">Loading products...</p>
+        <p className="py-12 text-center text-muted-foreground">Loading products...</p>
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={PackageIcon}
@@ -229,76 +231,72 @@ export default function ProductsPage() {
           }
         />
       ) : (
-        <div className="rounded-md border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Category</TableHead>
-                <TableHead className="text-right">Selling Price (RM)</TableHead>
-                <TableHead className="text-right">Unit Cost (RM)</TableHead>
-                <TableHead className="text-right">Gross Margin</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filtered.map((product) => {
-                const margin =
-                  product.selling_price > 0
-                    ? ((product.selling_price - product.unit_cost) / product.selling_price) * 100
-                    : 0;
-                return (
-                  <TableRow key={product.id}>
-                    <TableCell className="font-medium">{product.name}</TableCell>
-                    <TableCell>{product.category ?? "—"}</TableCell>
-                    <TableCell className="text-right">
-                      {Number(product.selling_price).toFixed(2)}
-                    </TableCell>
-                    <TableCell className="text-right text-zinc-500">
-                      {Number(product.unit_cost).toFixed(2)}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {margin.toFixed(0)}%
-                    </TableCell>
-                    <TableCell>
-                      {product.is_active ? (
-                        <Badge className="bg-green-100 text-green-800">Active</Badge>
-                      ) : (
-                        <Badge variant="secondary">Inactive</Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="mr-2"
-                        onClick={() => openEdit(product)}
-                      >
-                        Edit
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="mr-2"
-                        onClick={() => handleToggleActive(product)}
-                      >
-                        {product.is_active ? "Deactivate" : "Activate"}
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="text-red-600 hover:text-red-700"
-                        onClick={() => handleDelete(product)}
-                      >
-                        Delete
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+        <div className="space-y-2">
+          <div className="overflow-hidden rounded-md border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Category</TableHead>
+                  <TableHead className="text-right">Selling Price (RM)</TableHead>
+                  <TableHead className="text-right">Unit Cost (RM)</TableHead>
+                  <TableHead className="text-right">Gross Margin</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="w-12" />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filtered.map((product) => {
+                  const margin =
+                    product.selling_price > 0
+                      ? ((product.selling_price - product.unit_cost) / product.selling_price) * 100
+                      : 0;
+                  return (
+                    <TableRow key={product.id}>
+                      <TableCell className="font-medium">{product.name}</TableCell>
+                      <TableCell>{product.category ?? "—"}</TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {Number(product.selling_price).toFixed(2)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums text-muted-foreground">
+                        {Number(product.unit_cost).toFixed(2)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {margin.toFixed(0)}%
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={product.is_active ? "default" : "secondary"}>
+                          {product.is_active ? "Active" : "Inactive"}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <RowActions
+                          label={product.name}
+                          actions={[
+                            { label: "Edit", onSelect: () => openEdit(product) },
+                            {
+                              label: product.is_active ? "Deactivate" : "Activate",
+                              onSelect: () => handleToggleActive(product),
+                            },
+                            {
+                              label: "Delete",
+                              onSelect: () => handleDelete(product),
+                              destructive: true,
+                            },
+                          ]}
+                        />
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+          <DataTableFooter
+            filteredCount={filtered.length}
+            totalCount={products.length}
+            totalLabel="products"
+          />
         </div>
       )}
 

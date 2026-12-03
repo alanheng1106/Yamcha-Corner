@@ -206,7 +206,7 @@ export default function RecipesPage() {
       />
 
       {error && (
-        <div className="rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        <div className="rounded-md border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive">
           Could not load data: {error}
         </div>
       )}
@@ -326,16 +326,16 @@ export default function RecipesPage() {
                               <TableCell className="text-right tabular-nums">
                                 {rowCost > 0 ? rowCost.toFixed(2) : "—"}
                               </TableCell>
-                              <TableCell>
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  className="text-red-600 hover:text-red-700"
-                                  onClick={() => removeRow(index)}
-                                >
-                                  Remove
-                                </Button>
-                              </TableCell>
+              <TableCell>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="text-destructive hover:text-destructive"
+                  onClick={() => removeRow(index)}
+                >
+                  Remove
+                </Button>
+              </TableCell>
                             </TableRow>
                           );
                         })
