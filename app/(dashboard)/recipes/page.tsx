@@ -5,6 +5,7 @@ import { BookOpenIcon } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/empty-state";
+import { RecipeEditorSkeleton } from "@/components/table-skeleton";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -212,7 +213,7 @@ export default function RecipesPage() {
       )}
 
       {loading ? (
-        <p className="py-12 text-center text-muted-foreground">Loading...</p>
+        <RecipeEditorSkeleton />
       ) : products.length === 0 ? (
         <EmptyState
           icon={BookOpenIcon}

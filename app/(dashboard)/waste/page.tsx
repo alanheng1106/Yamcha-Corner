@@ -7,6 +7,7 @@ import type { Ingredient, WasteReason } from "@/types/inventory";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
+import { TableSkeleton } from "@/components/table-skeleton";
 import { DataTablePagination } from "@/components/data-table-pagination";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -307,7 +308,7 @@ export default function WastePage() {
       </div>
 
       {loading ? (
-        <p className="py-12 text-center text-zinc-500">Loading waste records...</p>
+        <TableSkeleton columns={6} />
       ) : records.length === 0 ? (
         <EmptyState
           icon={Trash2Icon}

@@ -7,6 +7,7 @@ import type { Ingredient } from "@/types/inventory";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
+import { TableSkeleton } from "@/components/table-skeleton";
 import { DataTablePagination } from "@/components/data-table-pagination";
 import { RowActions } from "@/components/row-actions";
 import { Input } from "@/components/ui/input";
@@ -274,7 +275,7 @@ export default function InventoryPage() {
       )}
 
       {loading ? (
-        <p className="py-12 text-center text-muted-foreground">Loading inventory...</p>
+        <TableSkeleton columns={6} />
       ) : rows.length === 0 ? (
         <EmptyState
           icon={BoxesIcon}

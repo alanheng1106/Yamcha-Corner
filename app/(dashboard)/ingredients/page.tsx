@@ -7,6 +7,7 @@ import type { Ingredient, Supplier } from "@/types/inventory";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
+import { TableSkeleton } from "@/components/table-skeleton";
 import { DataTableToolbar } from "@/components/data-table-toolbar";
 import { DataTablePagination } from "@/components/data-table-pagination";
 import { RowActions } from "@/components/row-actions";
@@ -224,7 +225,7 @@ export default function IngredientsPage() {
       )}
 
       {loading ? (
-        <p className="py-12 text-center text-muted-foreground">Loading ingredients...</p>
+        <TableSkeleton columns={6} />
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={CarrotIcon}
