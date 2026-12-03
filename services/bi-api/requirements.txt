@@ -1,0 +1,15 @@
+# BI API - Person 4 (analytics & forecasting backend)
+fastapi>=0.115
+uvicorn[standard]>=0.32
+pydantic>=2.9
+pydantic-settings>=2.6
+sqlalchemy>=2.0
+psycopg[binary]>=3.2
+pandas>=2.2
+numpy>=2.1
+statsmodels>=0.14.2
+scikit-learn>=1.6
+httpx>=0.28
+pytest>=8.3
+black>=24.10
+ruff>=0.8
