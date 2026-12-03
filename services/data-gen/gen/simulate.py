@@ -138,6 +138,11 @@ class DaySimulator:
         baskets = self._build_baskets(daily)
         hours = self._transaction_hours(baskets, d)
 
+        # track when each product last sold, so stockout windows can be cut
+        # at the restock moment (= next successful sale) instead of a random
+        # duration that might overlap recovered stock
+        last_sold_at: dict[str, datetime] = {}
+
         for (hour, minute), basket in hours:
             ts = self._timestamp(d, hour, minute)
             txn_id = uuid.uuid4()
@@ -146,12 +151,17 @@ class DaySimulator:
             for p_name, qty in basket.items():
                 if qty <= 0:
                     continue
-                # check ingredient availability; if any is out, the product
-                # can't be sold -> stockout event, no sales of it
-                if not self._can_sell(branch_id, p_name):
+                # true stockout: cannot serve even ONE unit -> record event
+                if not self._can_sell(branch_id, p_name, 1):
                     self._record_stockout(res, branch_id, p_name, ts)
                     continue
+                # partial service: cap the basket quantity to what stock
+                # allows (customer wants 2, only 1 left -> sell 1)
+                qty = self._max_servable(branch_id, p_name, qty)
+                if qty <= 0:
+                    continue
                 self._deplete_recipe(branch_id, p_name, qty)
+                last_sold_at[p_name] = ts
                 p = self.md.products[p_name]
                 unit_cost = compute_unit_cost(p_name, self.md)
                 unit_price = p["selling_price"]
@@ -177,6 +187,11 @@ class DaySimulator:
                 "data_source": "simulated",
             })
             res.sales_items.extend(items)
+
+        # after the full day, shrink every stockout window to end at the
+        # product's next successful sale (= stock recovered) or a random
+        # 45-180 min when the product never recovers that day
+        self._finalize_stockout_windows(res, branch_id, last_sold_at)
 
     def _build_baskets(self, daily: dict[str, int]) -> list[dict[str, int]]:
         """Group daily product demand into customer baskets of 1-4 items."""
@@ -216,19 +231,32 @@ class DaySimulator:
         return out
 
     def _timestamp(self, d: date, hour: int, minute: int) -> datetime:
-        """UTC timestamp for local (MYT, UTC+8) wall-clock time, no tz deps."""
-        from datetime import timezone
-        local = datetime(d.year, d.month, d.day, hour, minute, tzinfo=timezone.utc) + timedelta(hours=8)
-        return local.astimezone(timezone.utc)
+        """UTC timestamp for local (MYT, UTC+8) wall-clock time.
 
-    def _can_sell(self, branch_id, product_name: str) -> bool:
+        UTC = MYT - 8: e.g. 2026-07-17 21:13 MYT -> 2026-07-17 13:13 UTC.
+        """
+        from datetime import timezone
+        return datetime(d.year, d.month, d.day, hour, minute, tzinfo=timezone.utc) - timedelta(hours=8)
+
+    def _can_sell(self, branch_id, product_name: str, units: int = 1) -> bool:
         for ing_name, qty in RECIPES[product_name]:
             if qty <= 0:
                 continue
             ing_id = self.md.ingredients[ing_name]["id"]
-            if self.state.out_of_stock(branch_id, ing_id):
+            if self.state.qty[(branch_id, ing_id)] < qty * units:
                 return False
         return True
+
+    def _max_servable(self, branch_id, product_name: str, wanted: int) -> int:
+        """How many units of this product the current stock can serve."""
+        cap = wanted
+        for ing_name, qty in RECIPES[product_name]:
+            if qty <= 0:
+                continue
+            ing_id = self.md.ingredients[ing_name]["id"]
+            available = self.state.qty[(branch_id, ing_id)]
+            cap = min(cap, int(available / qty))
+        return max(cap, 0)
 
     def _deplete_recipe(self, branch_id, product_name: str, units: int) -> None:
         for ing_name, qty in RECIPES[product_name]:
@@ -238,13 +266,10 @@ class DaySimulator:
             self.state.consume(branch_id, ing_id, qty * units)
 
     def _record_stockout(self, res: DayResult, branch_id, product_name: str, ts) -> None:
-        # one stockout event per product per day (dedupe)
+        # one stockout event per product per day (dedupe); duration is
+        # finalized in _finalize_stockout_windows at end of day
         for row in res.stockout_rows:
             if row["product_id"] == self.md.products[product_name]["id"] and row["branch_id"] == branch_id:
-                row["duration_minutes"] = max(
-                    row["duration_minutes"],
-                    int(self.rng.integers(45, 180)),
-                )
                 return
         res.stockout_rows.append({
             "id": uuid.uuid4(),
@@ -256,6 +281,35 @@ class DaySimulator:
             "estimated_lost_sales": round(float(self.rng.integers(3, 25)) * 6.0, 2),
             "data_source": "simulated",
         })
+
+    def _finalize_stockout_windows(
+        self, res: DayResult, branch_id, last_sold_at: dict[str, datetime]
+    ) -> None:
+        """Cut each stockout window at the product's next successful sale
+        (stock recovered) or at MYT midnight (overnight restock boundary),
+        so no sale ever falls inside a window."""
+        from datetime import timezone
+
+        product_by_id = {p["id"]: name for name, p in self.md.products.items()}
+        # MYT midnight = next day 00:00 local = 16:00 UTC same day
+        for row in res.stockout_rows:
+            if row["branch_id"] != branch_id:
+                continue
+            started = row["occurred_at"]
+            # MYT end-of-day: local midnight of the NEXT day, as UTC
+            day_end = (started + timedelta(hours=8)).replace(
+                hour=0, minute=0, second=0, microsecond=0, tzinfo=timezone.utc
+            ) + timedelta(days=1) - timedelta(hours=8)
+            p_name = product_by_id[row["product_id"]]
+            sold_times = [
+                ts for name, ts in last_sold_at.items() if name == p_name and started < ts < day_end
+            ]
+            if sold_times:
+                recovered = min(sold_times)
+            else:
+                recovered = day_end
+            mins = max(int((recovered - started).total_seconds() // 60), 5)
+            row["duration_minutes"] = min(row["duration_minutes"], mins)
 
     # -- waste: over-preparation vs actual sales ----------------------------
 

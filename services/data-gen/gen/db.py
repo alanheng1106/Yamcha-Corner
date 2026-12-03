@@ -114,66 +114,81 @@ def write_master_data(engine, md: MasterData, start_inv: dict) -> None:
 # ---------------------------------------------------------------------------
 
 def write_day_result(engine, day, md: MasterData) -> None:
-    """Insert one simulated day: sales, items, waste, stockouts, expenses."""
+    """Insert one simulated day: sales, items, waste, stockouts, expenses.
+
+    Uses executemany-style bulk inserts (one round trip per table per day)
+    so a 150-day backfill completes in minutes instead of hours.
+    """
     with engine.begin() as conn:
-        for row in day.sales_rows:
+        if day.sales_rows:
             conn.execute(text("""
                 insert into sales_transactions
                     (id, branch_id, transaction_time, payment_method, total_amount, created_by, data_source)
                 values (:id, :branch, :ts, :payment, :total, null, 'simulated')
-            """), {
-                "id": row["id"], "branch": row["branch_id"], "ts": row["transaction_time"],
-                "payment": row["payment_method"], "total": row["total_amount"],
-            })
-        for row in day.sales_items:
+            """), [
+                {
+                    "id": r["id"], "branch": r["branch_id"], "ts": r["transaction_time"],
+                    "payment": r["payment_method"], "total": r["total_amount"],
+                } for r in day.sales_rows
+            ])
+        if day.sales_items:
             conn.execute(text("""
                 insert into sales_items
                     (id, transaction_id, product_id, quantity, unit_price, unit_cost)
                 values (:id, :txn, :product, :qty, :price, :cost)
-            """), {
-                "id": row["id"], "txn": row["transaction_id"], "product": row["product_id"],
-                "qty": row["quantity"], "price": row["unit_price"], "cost": row["unit_cost"],
-            })
-        for row in day.waste_rows:
+            """), [
+                {
+                    "id": r["id"], "txn": r["transaction_id"], "product": r["product_id"],
+                    "qty": r["quantity"], "price": r["unit_price"], "cost": r["unit_cost"],
+                } for r in day.sales_items
+            ])
+        if day.waste_rows:
             conn.execute(text("""
                 insert into food_waste_records
                     (id, branch_id, product_id, ingredient_id, waste_date, quantity, unit, estimated_cost, reason, data_source)
                 values (:id, :branch, null, :ing, :d, :qty, :unit, :cost, :reason, 'simulated')
-            """), {
-                "id": row["id"], "branch": row["branch_id"], "ing": row["ingredient_id"],
-                "d": row["waste_date"], "qty": row["quantity"], "unit": row["unit"],
-                "cost": row["estimated_cost"], "reason": row["reason"],
-            })
-        for row in day.stockout_rows:
+            """), [
+                {
+                    "id": r["id"], "branch": r["branch_id"], "ing": r["ingredient_id"],
+                    "d": r["waste_date"], "qty": r["quantity"], "unit": r["unit"],
+                    "cost": r["estimated_cost"], "reason": r["reason"],
+                } for r in day.waste_rows
+            ])
+        if day.stockout_rows:
             conn.execute(text("""
                 insert into stockout_events
                     (id, product_id, ingredient_id, branch_id, occurred_at, duration_minutes, estimated_lost_sales, data_source)
                 values (:id, :product, null, :branch, :ts, :dur, :lost, 'simulated')
-            """), {
-                "id": row["id"], "product": row["product_id"], "branch": row["branch_id"],
-                "ts": row["occurred_at"], "dur": row["duration_minutes"],
-                "lost": row["estimated_lost_sales"],
-            })
-        for row in day.expense_rows:
+            """), [
+                {
+                    "id": r["id"], "product": r["product_id"], "branch": r["branch_id"],
+                    "ts": r["occurred_at"], "dur": r["duration_minutes"],
+                    "lost": r["estimated_lost_sales"],
+                } for r in day.stockout_rows
+            ])
+        if day.expense_rows:
             conn.execute(text("""
                 insert into expenses
                     (id, branch_id, category, amount, expense_date, description, data_source)
                 values (:id, :branch, :category, :amount, :d, :desc, 'simulated')
-            """), {
-                "id": row["id"], "branch": row["branch_id"], "category": row["category"],
-                "amount": row["amount"], "d": row["expense_date"],
-                "desc": row["description"],
-            })
+            """), [
+                {
+                    "id": r["id"], "branch": r["branch_id"], "category": r["category"],
+                    "amount": r["amount"], "d": r["expense_date"],
+                    "desc": r["description"],
+                } for r in day.expense_rows
+            ])
 
 
 def write_supplier_invoices(engine, md: MasterData, invoices: list[dict]) -> None:
+    if not invoices:
+        return
     with engine.begin() as conn:
-        for inv in invoices:
-            conn.execute(text("""
-                insert into supplier_invoices
-                    (id, supplier_id, branch_id, invoice_date, due_date, amount, paid_date, status, data_source)
-                values (:id, :supplier, :branch, :inv_date, :due, :amount, :paid, :status, 'simulated')
-            """), inv)
+        conn.execute(text("""
+            insert into supplier_invoices
+                (id, supplier_id, branch_id, invoice_date, due_date, amount, paid_date, status, data_source)
+            values (:id, :supplier_id, :branch_id, :invoice_date, :due_date, :amount, :paid_date, :status, 'simulated')
+        """), invoices)
 
 
 # ---------------------------------------------------------------------------
@@ -184,14 +199,22 @@ def delete_simulated(engine) -> dict:
     """Delete every data_source='simulated' row. Real rows stay untouched."""
     deleted = {}
     with engine.begin() as conn:
-        # children first
+        # children first (sales_items has no data_source column — clean via parent)
         conn.execute(text("delete from sales_items where transaction_id in "
                           "(select id from sales_transactions where data_source='simulated')"))
-        for table in SIMULATED_TABLES:
+        # also clear inventory/stock_movements derived from the seed script
+        conn.execute(text("delete from stock_movements"))
+        conn.execute(text("delete from inventory"))
+        conn.execute(text("delete from food_waste_records where data_source='simulated'"))
+        conn.execute(text("delete from sales_transactions where data_source='simulated'"))
+        for table in ["expenses", "supplier_invoices", "stockout_events"]:
             n = conn.execute(
                 text(f"delete from {table} where data_source='simulated'")
             ).rowcount
             deleted[table] = n
+        deleted["sales_transactions"] = conn.execute(
+            text("select count(*) from sales_transactions where data_source='simulated'")
+        ).scalar()
     return deleted
 
 

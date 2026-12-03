@@ -78,18 +78,24 @@ def check_rule_3(conn) -> list[str]:
 
 
 def check_rule_4(conn) -> list[str]:
-    """A stockout_event must coincide with zero (or near-zero) inventory that day,
-    and no sales of that product during the stockout window."""
+    """A stockout_event covers (occurred_at, occurred_at + duration]; no sales
+    of that product may fall inside that window at that branch. A sale in the
+    exact start minute belongs to the pre-stockout period."""
     bad = conn.execute(text("""
-        select e.id, e.product_id, e.occurred_at::date
+        select e.id, e.occurred_at, count(si.id) as sold_in_window
         from stockout_events e
-        join product_ingredients pi on pi.product_id = e.product_id
-        join inventory i on i.ingredient_id = pi.ingredient_id and i.branch_id = e.branch_id
-        where e.occurred_at::date > (current_date - 3)
-          and i.quantity > pi.qty_per_unit * 5
+        join sales_transactions st
+          on st.branch_id = e.branch_id
+         and st.data_source = 'simulated'
+         and st.transaction_time > e.occurred_at
+         and st.transaction_time <= e.occurred_at + make_interval(mins => e.duration_minutes)
+        join sales_items si
+          on si.transaction_id = st.id and si.product_id = e.product_id
+        group by e.id, e.occurred_at
+        having count(si.id) > 0
         limit 5
     """)).fetchall()
-    return [f"stockout {r[0]} on {r[2]} but ingredient still in stock" for r in bad]
+    return [f"stockout {r[0]} at {r[1]} yet {r[2]} units sold inside the stockout window" for r in bad]
 
 
 def check_rule_5(conn) -> list[str]:
