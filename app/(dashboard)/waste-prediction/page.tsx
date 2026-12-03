@@ -147,8 +147,12 @@ export default function WastePredictionPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  // computed after mount so prerendering never sees an unstable Date.now()
+  const [tomorrow, setTomorrow] = useState<{ dateISO: string; weekday: number } | null>(null);
 
-  const tomorrow = tomorrowMY();
+  useEffect(() => {
+    setTomorrow(tomorrowMY());
+  }, [refreshKey]);
 
   const fetchData = useCallback(async () => {
     setError(null);
@@ -174,7 +178,7 @@ export default function WastePredictionPage() {
     fetchData();
   }, [fetchData, refreshKey]);
 
-  const predictions = buildPredictions(records, ingredients);
+  const predictions = tomorrow ? buildPredictions(records, ingredients) : [];
 
   // sorted: predicted (highest RM first), then no-data rows at the bottom
   const withData = predictions
@@ -188,7 +192,11 @@ export default function WastePredictionPage() {
     <div className="space-y-6">
       <PageHeader
         title="Waste Prediction"
-        description={`Expected waste for tomorrow (${tomorrow.dateISO}, ${WEEKDAYS[tomorrow.weekday]}), based on the same weekday over the past ${MIN_WEEKS}-${MAX_WEEKS} weeks.`}
+        description={
+          tomorrow
+            ? `Expected waste for tomorrow (${tomorrow.dateISO}, ${WEEKDAYS[tomorrow.weekday]}), based on the same weekday over the past ${MIN_WEEKS}-${MAX_WEEKS} weeks.`
+            : "Expected waste for tomorrow, based on the same weekday over the past weeks."
+        }
       >
         <Button variant="outline" onClick={() => setRefreshKey((k) => k + 1)}>
           Refresh
