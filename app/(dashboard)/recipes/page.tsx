@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { BookOpenIcon } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/empty-state";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -212,12 +214,11 @@ export default function RecipesPage() {
       {loading ? (
         <p className="py-12 text-center text-muted-foreground">Loading...</p>
       ) : products.length === 0 ? (
-        <div className="rounded-md border border-dashed p-12 text-center">
-          <p className="font-medium">No products yet.</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Create products on the Products page first.
-          </p>
-        </div>
+        <EmptyState
+          icon={BookOpenIcon}
+          title="No products yet"
+          description="Create products on the Products page first."
+        />
       ) : (
         <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
           {/* product list */}

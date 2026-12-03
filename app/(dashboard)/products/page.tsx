@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { PackageIcon } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
+import { EmptyState } from "@/components/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -210,16 +212,22 @@ export default function ProductsPage() {
       {loading ? (
         <p className="py-12 text-center text-zinc-500">Loading products...</p>
       ) : filtered.length === 0 ? (
-        <div className="rounded-md border border-dashed p-12 text-center">
-          <p className="font-medium">
-            {search ? "No products match your search." : "No products yet."}
-          </p>
-          {!search && (
-            <Button variant="outline" className="mt-4" onClick={openAdd}>
-              Add your first product
-            </Button>
-          )}
-        </div>
+        <EmptyState
+          icon={PackageIcon}
+          title={search ? "No products found" : "No products yet"}
+          description={
+            search
+              ? "Try a different search term."
+              : "Add your first menu item to get started."
+          }
+          action={
+            !search && (
+              <Button variant="outline" onClick={openAdd}>
+                Add your first product
+              </Button>
+            )
+          }
+        />
       ) : (
         <div className="rounded-md border">
           <Table>
