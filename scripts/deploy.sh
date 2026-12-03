@@ -5,9 +5,20 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+# The git reset below can rewrite deploy.sh itself mid-run, and bash
+# keeps executing the version it started from — the new logic would be
+# silently skipped. If the pull changed this script, re-exec the new
+# version exactly once.
+SELF_HASH=$(sha256sum scripts/deploy.sh | cut -d' ' -f1)
+
 echo "==> Pulling latest main..."
 git fetch origin
 git reset --hard origin/main
+
+if [ "$(sha256sum scripts/deploy.sh | cut -d' ' -f1)" != "$SELF_HASH" ]; then
+  echo "==> deploy.sh changed upstream — re-running the updated script"
+  exec bash scripts/deploy.sh "$@"
+fi
 
 echo "==> Installing dependencies..."
 npm ci
