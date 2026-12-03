@@ -65,15 +65,18 @@ export default function ProductsPage() {
     if (fetchError) setError(fetchError.message);
     else {
       setProducts(
-        (data ?? []).map((p) => ({
-          id: p.id as string,
-          name: p.name as string,
-          category: (p.category ?? null) as string | null,
-          selling_price: p.selling_price as number,
-          unit_cost: p.unit_cost as number,
-          is_active: p.is_active as boolean,
-          recipe_count: p.product_ingredients?.[0]?.count ?? 0,
-        }))
+        (data ?? []).map((p) => {
+          const pi = p.product_ingredients as unknown as { count: number }[] | undefined;
+          return {
+            id: p.id as string,
+            name: p.name as string,
+            category: (p.category ?? null) as string | null,
+            selling_price: p.selling_price as number,
+            unit_cost: p.unit_cost as number,
+            is_active: p.is_active as boolean,
+            recipe_count: pi?.[0]?.count ?? 0,
+          };
+        })
       );
     }
     setLoading(false);

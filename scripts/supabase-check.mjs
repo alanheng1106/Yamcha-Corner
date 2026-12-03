@@ -17,13 +17,17 @@ if (!url || !key || url.includes('YOUR_')) {
 
 const tables = [
   'profiles',
-  'categories',
+  'regions',
+  'branches',
+  'suppliers',
   'products',
+  'ingredients',
+  'product_ingredients',
+  'inventory',
   'stock_movements',
-  'sales',
-  'sale_items',
-  'waste_records',
-  'ai_predictions',
+  'food_waste_records',
+  'sales_transactions',
+  'sales_items',
 ]
 
 let failures = 0
