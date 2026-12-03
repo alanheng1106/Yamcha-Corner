@@ -1,12 +1,11 @@
-export const metadata = { title: "Recipes | Yamcha Corner" };
+import { PageHeader } from '@/components/page-header'
 
-export default function RecipesPage() {
+export const metadata = { title: 'Recipes | Yamcha Corner' }
+
+export default function Page() {
   return (
     <div>
-      <h1 className="text-2xl font-semibold">Recipes</h1>
-      <p className="mt-2 text-zinc-500">
-        Recipe management will be built here in Step 10.
-      </p>
+      <PageHeader title="Recipes" description="Recipe management will be built here in Step 10." />
     </div>
-  );
+  )
 }

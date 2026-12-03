@@ -1,12 +1,11 @@
-export const metadata = { title: "Waste Prediction | Yamcha Corner" };
+import { PageHeader } from '@/components/page-header'
 
-export default function WastePredictionPage() {
+export const metadata = { title: 'Waste Prediction | Yamcha Corner' }
+
+export default function Page() {
   return (
     <div>
-      <h1 className="text-2xl font-semibold">Waste Prediction</h1>
-      <p className="mt-2 text-zinc-500">
-        The waste prediction feature will be built here in Step 13.
-      </p>
+      <PageHeader title="Waste Prediction" description="The waste prediction feature will be built here in Step 13." />
     </div>
-  );
+  )
 }

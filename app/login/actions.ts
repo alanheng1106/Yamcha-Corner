@@ -21,6 +21,6 @@ export async function signIn(formData: FormData) {
 
   // Full navigation so the proxy sets fresh session cookies before the
   // dashboard reads them.
-  const origin = (await headers()).get('origin') ?? '/'
-  redirect(origin + '/')
+  const origin = (await headers()).get('origin') ?? ''
+  redirect(origin + '/dashboard')
 }

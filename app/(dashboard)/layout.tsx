@@ -1,53 +1,56 @@
-"use client";
+import { Suspense } from 'react'
+import { Loader2Icon } from 'lucide-react'
+import {
+  SidebarInset,
+  SidebarProvider,
+  SidebarTrigger,
+} from '@/components/ui/sidebar'
+import { Separator } from '@/components/ui/separator'
+import { Toaster } from '@/components/ui/sonner'
+import { AppSidebar } from '@/components/app-sidebar'
+import { getCurrentUser } from '@/lib/auth'
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Toaster } from "@/components/ui/sonner";
+// Shared shell for every authenticated page: sidebar + inset header.
+// All modules render inside this so the UI stays consistent.
+export default async function DashboardLayout({
+  children,
+}: {
+  children: React.ReactNode
+}) {
+  return (
+    <Suspense fallback={<LayoutLoading />}>
+      <DashboardShell>{children}</DashboardShell>
+    </Suspense>
+  )
+}
 
-const NAV_ITEMS = [
-  { href: "/products", label: "Products" },
-  { href: "/ingredients", label: "Ingredients" },
-  { href: "/recipes", label: "Recipes" },
-  { href: "/inventory", label: "Inventory" },
-  { href: "/waste", label: "Food Waste" },
-  { href: "/waste-prediction", label: "Waste Prediction" },
-];
+// Fully static fallback — must not read the session, since it prerenders
+// into the static shell.
+function LayoutLoading() {
+  return (
+    <div className="flex min-h-screen items-center justify-center">
+      <Loader2Icon className="size-6 animate-spin text-muted-foreground" />
+    </div>
+  )
+}
 
-// Temporary standalone layout for the Person 3 module.
-// After the merge is finalised, replace this with the team's AppSidebar
-// (components/app-sidebar.tsx) which already links to these pages.
-export default function ModuleLayout({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
+async function DashboardShell({ children }: { children: React.ReactNode }) {
+  const user = await getCurrentUser()
 
   return (
-    <div className="min-h-screen">
-      <header className="sticky top-0 z-10 border-b bg-background">
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
-          <Link href="/" className="text-sm font-bold">
-            Yamcha Corner
-          </Link>
-          <nav className="flex flex-wrap items-center gap-1 text-sm">
-            {NAV_ITEMS.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={
-                  pathname.startsWith(item.href)
-                    ? "rounded-md px-3 py-1.5 font-medium text-foreground bg-muted"
-                    : "rounded-md px-3 py-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                }
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
-          <span className="ml-auto hidden text-xs text-muted-foreground sm:block">
-            Person 3 module · dev
-          </span>
+    <SidebarProvider>
+      <AppSidebar user={user} />
+      <SidebarInset>
+        <div className="relative flex min-h-screen flex-col">
+          <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center gap-2 border-b bg-background px-4">
+            <SidebarTrigger className="-ml-1" />
+            <Separator orientation="vertical" className="mr-2 !h-4" />
+            <h1 className="text-sm font-medium">Yamcha Corner</h1>
+          </header>
+          <main className="flex-1 p-6">{children}</main>
         </div>
-      </header>
-      <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>
+      </SidebarInset>
       <Toaster richColors position="top-right" />
-    </div>
-  );
+    </SidebarProvider>
+  )
 }

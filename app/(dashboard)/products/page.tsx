@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/page-header";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -186,16 +187,12 @@ export default function ProductsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">Products</h1>
-          <p className="mt-1 text-sm text-zinc-500">
-            Menu items with selling price. Unit cost is calculated from the recipe
-            (Recipes page).
-          </p>
-        </div>
+      <PageHeader
+        title="Products"
+        description="Menu items with selling price. Unit cost is calculated from the recipe (Recipes page)."
+      >
         <Button onClick={openAdd}>Add Product</Button>
-      </div>
+      </PageHeader>
 
       <Input
         placeholder="Search products..."

@@ -32,7 +32,7 @@ import { YamchaLogo } from '@/components/yamcha-logo'
 import type { AppUser } from '@/lib/auth'
 
 const NAV_ITEMS = [
-  { title: 'Dashboard', href: '/', icon: LayoutDashboardIcon },
+  { title: 'Dashboard', href: '/dashboard', icon: LayoutDashboardIcon },
   { title: 'Products', href: '/products', icon: PackageIcon },
   { title: 'Sales', href: '/sales', icon: ShoppingCartIcon },
   { title: 'Analytics', href: '/analytics', icon: ChartPieIcon },
@@ -59,7 +59,7 @@ export function AppSidebar({ user }: { user: AppUser }) {
             <SidebarMenuButton
               size="lg"
               tooltip="Yamcha Corner"
-              render={<Link href="/" />}
+              render={<Link href="/dashboard" />}
             >
               <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-accent">
                 <YamchaLogo className="size-5" />
@@ -84,11 +84,7 @@ export function AppSidebar({ user }: { user: AppUser }) {
                 <SidebarMenuItem key={item.href}>
                   <SidebarMenuButton
                     tooltip={item.title}
-                    isActive={
-                      item.href === '/'
-                        ? pathname === '/'
-                        : pathname.startsWith(item.href)
-                    }
+                    isActive={pathname.startsWith(item.href)}
                     render={<Link href={item.href} />}
                   >
                     <item.icon />

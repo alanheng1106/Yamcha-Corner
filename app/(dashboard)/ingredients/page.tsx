@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { Ingredient, Supplier } from "@/types/inventory";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/page-header";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -189,15 +190,12 @@ export default function IngredientsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">Ingredients</h1>
-          <p className="mt-1 text-sm text-zinc-500">
-            Manage raw ingredients, costs, and expiry dates.
-          </p>
-        </div>
+      <PageHeader
+        title="Ingredients"
+        description="Manage raw ingredients, costs, and expiry dates."
+      >
         <Button onClick={openAdd}>Add Ingredient</Button>
-      </div>
+      </PageHeader>
 
       <Input
         placeholder="Search ingredients..."
