@@ -6,7 +6,7 @@ export const metadata = { title: 'Sign in — Yamcha Corner' }
 
 export default function LoginPage() {
   return (
-    <main className="grid min-h-screen lg:grid-cols-2">
+    <main className="grid min-h-screen lg:grid-cols-[70%_30%]">
       {/* Brand panel — hidden on small screens */}
       <aside className="relative hidden flex-col justify-between overflow-hidden bg-sidebar p-10 text-sidebar-foreground lg:flex">
         {/* Background image with overlay for text contrast */}
