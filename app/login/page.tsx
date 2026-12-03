@@ -20,7 +20,7 @@ export default function LoginPage() {
         />
 
         <div className="relative flex items-center gap-3">
-          <YamchaLogo className="size-8" />
+          <YamchaLogo className="size-14" />
           <span className="text-lg font-semibold">Yamcha Corner</span>
         </div>
 
@@ -69,7 +69,7 @@ export default function LoginPage() {
       <section className="flex items-center justify-center bg-background px-4 py-12">
         <div className="w-full max-w-sm space-y-8">
           <div className="flex flex-col items-center gap-3 text-center lg:hidden">
-            <YamchaLogo className="size-12" />
+            <YamchaLogo className="size-24" />
             <h1 className="text-2xl font-semibold tracking-tight">
               Yamcha Corner
             </h1>
@@ -83,9 +83,6 @@ export default function LoginPage() {
             </p>
           </div>
           <LoginForm />
-          <p className="text-center text-xs text-muted-foreground lg:text-left">
-            Accounts are created by the admin — public sign-up is disabled.
-          </p>
         </div>
       </section>
     </main>
