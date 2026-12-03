@@ -183,8 +183,13 @@ class FixtureSalesRepository:
 
 
 class FixtureStockoutRepository:
-    def __init__(self, stockouts: list[dict[str, Any]] | None = None) -> None:
+    def __init__(
+        self,
+        stockouts: list[dict[str, Any]] | None = None,
+        clock: datetime | None = None,
+    ) -> None:
         self._stockouts = stockouts if stockouts is not None else list(fx.STOCKOUTS)
+        self._clock = clock  # deterministic created_at for notifications
         self.notifications: list[dict[str, Any]] = []
 
     def get_stockouts(self, params: BIQueryParams) -> list[dict[str, Any]]:
@@ -260,7 +265,7 @@ class FixtureStockoutRepository:
                 "message": message,
                 "reason": reason,
                 "status": "pending",
-                "created_at": datetime.now(UTC),
+                "created_at": self._clock or datetime.now(UTC),
             }
         )
         return new_id
