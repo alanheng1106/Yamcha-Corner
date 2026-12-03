@@ -356,14 +356,29 @@ export interface Database {
           product_id?: string | null
           ingredient_id?: string | null
           waste_date?: string
-          quantity?: number
           unit?: string
+          quantity?: number
           estimated_cost?: number
           reason?: WasteReason
           data_source?: DataSource
           created_at?: string
         },
-        Permission[]
+        [
+          {
+            foreignKeyName: 'food_waste_records_ingredient_id_fkey'
+            columns: ['ingredient_id']
+            isOneToOne: false
+            referencedRelation: 'ingredients'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'food_waste_records_branch_id_fkey'
+            columns: ['branch_id']
+            isOneToOne: false
+            referencedRelation: 'branches'
+            referencedColumns: ['id']
+          },
+        ]
       >
       sales_transactions: TableSchema<
         {
