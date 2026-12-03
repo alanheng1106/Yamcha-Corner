@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { DataTableToolbar } from "@/components/data-table-toolbar";
-import { DataTableFooter } from "@/components/data-table-footer";
+import { DataTablePagination } from "@/components/data-table-pagination";
 import { RowActions } from "@/components/row-actions";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -55,6 +55,7 @@ export default function ProductsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
@@ -101,6 +102,14 @@ export default function ProductsPage() {
         (p.category ?? "").toLowerCase().includes(q)
     );
   }, [products, search]);
+
+  const ROWS_PER_PAGE = 10;
+  const pageCount = Math.ceil(filtered.length / ROWS_PER_PAGE);
+  const safePage = Math.min(page, Math.max(pageCount, 1));
+  const paged = filtered.slice(
+    (safePage - 1) * ROWS_PER_PAGE,
+    safePage * ROWS_PER_PAGE
+  );
 
   function openAdd() {
     setEditing(null);
@@ -246,7 +255,7 @@ export default function ProductsPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filtered.map((product) => {
+                {paged.map((product) => {
                   const margin =
                     product.selling_price > 0
                       ? ((product.selling_price - product.unit_cost) / product.selling_price) * 100
@@ -292,10 +301,13 @@ export default function ProductsPage() {
               </TableBody>
             </Table>
           </div>
-          <DataTableFooter
-            filteredCount={filtered.length}
-            totalCount={products.length}
-            totalLabel="products"
+          <DataTablePagination
+            page={safePage}
+            pageCount={pageCount}
+            totalRows={filtered.length}
+            rowsLabel="products"
+            rowsPerPage={ROWS_PER_PAGE}
+            onPageChange={setPage}
           />
         </div>
       )}

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { DataTableToolbar } from "@/components/data-table-toolbar";
-import { DataTableFooter } from "@/components/data-table-footer";
+import { DataTablePagination } from "@/components/data-table-pagination";
 import { RowActions } from "@/components/row-actions";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -62,6 +62,7 @@ export default function IngredientsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Ingredient | null>(null);
@@ -92,6 +93,14 @@ export default function IngredientsPage() {
     if (!q) return ingredients;
     return ingredients.filter((i) => i.name.toLowerCase().includes(q));
   }, [ingredients, search]);
+
+  const ROWS_PER_PAGE = 10;
+  const pageCount = Math.ceil(filtered.length / ROWS_PER_PAGE);
+  const safePage = Math.min(page, Math.max(pageCount, 1));
+  const paged = filtered.slice(
+    (safePage - 1) * ROWS_PER_PAGE,
+    safePage * ROWS_PER_PAGE
+  );
 
   function openAdd() {
     setEditing(null);
@@ -248,7 +257,7 @@ export default function IngredientsPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filtered.map((ingredient) => (
+                {paged.map((ingredient) => (
                   <TableRow key={ingredient.id}>
                     <TableCell className="font-medium">{ingredient.name}</TableCell>
                     <TableCell>{ingredient.unit}</TableCell>
@@ -279,10 +288,13 @@ export default function IngredientsPage() {
               </TableBody>
             </Table>
           </div>
-          <DataTableFooter
-            filteredCount={filtered.length}
-            totalCount={ingredients.length}
-            totalLabel="ingredients"
+          <DataTablePagination
+            page={safePage}
+            pageCount={pageCount}
+            totalRows={filtered.length}
+            rowsLabel="ingredients"
+            rowsPerPage={ROWS_PER_PAGE}
+            onPageChange={setPage}
           />
         </div>
       )}
