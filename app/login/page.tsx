@@ -71,7 +71,7 @@ export default function LoginPage() {
         <div className="absolute right-4 top-4">
           <ThemeToggle />
         </div>
-        <div className="w-full max-w-sm space-y-8">
+        <div className="w-full max-w-sm animate-in fade-in-0 slide-in-from-bottom-4 space-y-8 duration-500">
           <div className="flex flex-col items-center gap-3 text-center lg:hidden">
             <YamchaLogo className="size-12" />
             <h1 className="text-2xl font-semibold tracking-tight">

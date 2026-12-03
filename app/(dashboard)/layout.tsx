@@ -9,6 +9,7 @@ import { Separator } from '@/components/ui/separator'
 import { Toaster } from '@/components/ui/sonner'
 import { AppSidebar } from '@/components/app-sidebar'
 import { PageBreadcrumb } from '@/components/page-breadcrumb'
+import { PageTransition } from '@/components/page-transition'
 import { getCurrentUser } from '@/lib/auth'
 
 // Shared shell for every authenticated page: sidebar + inset header.
@@ -48,7 +49,9 @@ async function DashboardShell({ children }: { children: React.ReactNode }) {
             <Separator orientation="vertical" className="mr-2 !h-4" />
             <PageBreadcrumb />
           </header>
-          <main className="flex-1 p-6">{children}</main>
+          <main className="flex-1 p-6">
+            <PageTransition>{children}</PageTransition>
+          </main>
         </div>
       </SidebarInset>
       <Toaster richColors position="top-right" />
