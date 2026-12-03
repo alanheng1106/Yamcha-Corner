@@ -279,3 +279,14 @@ grant execute on function public.remove_stock(uuid, uuid, numeric, text) to anon
 grant execute on function public.adjust_stock(uuid, uuid, numeric, text) to anon;
 grant execute on function public.create_inventory_row(uuid, uuid, numeric, numeric) to anon;
 grant execute on function public.record_sale(uuid, uuid, integer, text) to anon;
+
+-- Same grants for the authenticated role: the dashboard signs in via Supabase
+-- Auth, after which all client queries run as authenticated, not anon.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant execute on function public.record_waste(uuid, uuid, numeric, text, date, text) to authenticated;
+grant execute on function public.add_stock(uuid, uuid, numeric, text) to authenticated;
+grant execute on function public.remove_stock(uuid, uuid, numeric, text) to authenticated;
+grant execute on function public.adjust_stock(uuid, uuid, numeric, text) to authenticated;
+grant execute on function public.create_inventory_row(uuid, uuid, numeric, numeric) to authenticated;
+grant execute on function public.record_sale(uuid, uuid, integer, text) to authenticated;
