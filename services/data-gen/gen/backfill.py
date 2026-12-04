@@ -23,6 +23,12 @@ START_QTY = {
     "Sambal": 30.0, "Vegetables": 80.0, "Tea Leaves": 12.0, "Condensed Milk": 120.0,
     "Wheat Flour": 100.0, "Maggi Noodles": 90.0, "Milo Powder": 20.0,
     "Ghee": 15.0, "Curry Powder": 18.0, "Mutton": 40.0,
+    "Beef": 30.0, "Fish": 25.0, "Potatoes": 60.0, "Milk": 40.0,
+    "Cheese Slices": 200.0, "Burger Buns": 150.0, "Hotdog Buns": 100.0,
+    "Sausages": 100.0, "Kuey Teow": 30.0, "Bihun": 30.0, "Spaghetti Pasta": 20.0,
+    "Butter": 8.0, "Lemon": 15.0, "Ice Cream": 20.0, "Soda Syrup": 25.0,
+    "Black Pepper Sauce": 8.0, "Olive Oil": 6.0, "Garlic": 10.0,
+    "Anchovies": 12.0, "Tomato Sauce": 20.0,
 }
 
 

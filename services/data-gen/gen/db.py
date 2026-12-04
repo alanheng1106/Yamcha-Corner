@@ -146,10 +146,11 @@ def write_day_result(engine, day, md: MasterData) -> None:
             conn.execute(text("""
                 insert into food_waste_records
                     (id, branch_id, product_id, ingredient_id, waste_date, quantity, unit, estimated_cost, reason, data_source)
-                values (:id, :branch, null, :ing, :d, :qty, :unit, :cost, :reason, 'simulated')
+                values (:id, :branch, :product, :ing, :d, :qty, :unit, :cost, :reason, 'simulated')
             """), [
                 {
-                    "id": r["id"], "branch": r["branch_id"], "ing": r["ingredient_id"],
+                    "id": r["id"], "branch": r["branch_id"], "product": r["product_id"],
+                    "ing": r["ingredient_id"],
                     "d": r["waste_date"], "qty": r["quantity"], "unit": r["unit"],
                     "cost": r["estimated_cost"], "reason": r["reason"],
                 } for r in day.waste_rows

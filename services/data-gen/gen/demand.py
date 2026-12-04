@@ -20,10 +20,22 @@ TREND_RATE = {"up": 0.35, "down": -0.30, "flat": 0.0}
 
 # Baseline daily units at branch #1 (branch #2 gets ~60% of it)
 BASELINE_UNITS = {
-    "Roti Canai": 110, "Teh Tarik": 180, "Nasi Lemak": 60, "Mee Goreng Mamak": 45,
-    "Maggi Goreng": 40, "Nasi Goreng": 50, "Murtabak": 20, "Kopi O": 120,
-    "Milo Ais": 60, "Teh O Ais": 55, "Ayam Goreng": 35, "Roti Telur": 45,
-    "Nasi Kandar Plate": 25, "Thosai": 30, "Chapati": 25,
+    # mamak breakfast
+    "Roti Canai": 110, "Roti Telur": 45, "Roti Tisu": 30, "Thosai": 30,
+    "Chapati": 25, "Murtabak": 20,
+    # mamak rice & noodles
+    "Nasi Lemak": 60, "Nasi Kandar Plate": 25, "Nasi Goreng": 50,
+    "Nasi Goreng Kampung": 35, "Nasi Ayam Penyet": 30, "Mee Goreng Mamak": 45,
+    "Maggi Goreng": 40, "Kuey Teow Goreng": 35, "Bihun Goreng": 30,
+    "Ayam Goreng": 35,
+    # fast food & western (evening-leaning)
+    "Chicken Burger": 45, "Double Cheese Burger": 25, "Beef Burger": 30,
+    "Hotdog": 20, "French Fries": 80, "Fried Chicken Bucket (8pc)": 8,
+    "Chicken Chop": 25, "Fish and Chips": 18, "Aglio Olio": 15,
+    "Spaghetti Bolognese": 18,
+    # drinks & dessert
+    "Teh Tarik": 180, "Kopi O": 120, "Milo Ais": 60, "Teh O Ais": 55,
+    "Iced Lemon Tea": 50, "Soda": 40, "Ice Cream Sundae": 25,
 }
 
 # Fixed dates so every run has identical bumps (window 2026-07 to 2026-12)

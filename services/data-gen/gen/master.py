@@ -68,14 +68,18 @@ def generate_master_data(rng: np.random.Generator) -> MasterData:
 
 def _supplier_for(ingredient_name: str, md: MasterData) -> uuid.UUID | None:
     poultry = {"Chicken", "Eggs", "Mutton"}
-    veg = {"Vegetables", "Coconut Milk", "Sambal", "Curry Powder"}
-    bevs = {"Tea Leaves", "Condensed Milk", "Milo Powder"}
-    grain = {"Rice", "Wheat Flour", "Maggi Noodles", "Ghee"}
+    veg = {"Vegetables", "Coconut Milk", "Sambal", "Curry Powder", "Lemon", "Garlic", "Potatoes", "Anchovies"}
+    bevs = {"Tea Leaves", "Condensed Milk", "Milo Powder", "Milk", "Ice Cream", "Soda Syrup", "Butter"}
+    grain = {"Rice", "Wheat Flour", "Maggi Noodles", "Ghee", "Kuey Teow", "Bihun", "Spaghetti Pasta", "Tomato Sauce"}
+    meat = {"Beef", "Fish"}
+    fastfood = {"Cheese Slices", "Burger Buns", "Hotdog Buns", "Sausages", "Black Pepper Sauce", "Olive Oil"}
     mapping = {
         "Fresh Farm Poultry Sdn Bhd": poultry,
         "Green Valley Veg Supply": veg,
         "Mamak Beverages Distributor": bevs,
         "Spice & Flour Trading": grain,
+        "Cold Storage Beef & Fish Sdn Bhd": meat,
+        "Fast Food Pack Sdn Bhd": fastfood,
     }
     for supplier, items in mapping.items():
         if ingredient_name in items:
@@ -89,21 +93,43 @@ def _supplier_for(ingredient_name: str, md: MasterData) -> uuid.UUID | None:
 # ---------------------------------------------------------------------------
 
 RECIPES: dict[str, list[tuple[str, float]]] = {
+    # -- mamak breakfast --
     "Roti Canai": [("Wheat Flour", 0.12), ("Ghee", 0.02), ("Condensed Milk", 0.01)],
     "Roti Telur": [("Wheat Flour", 0.12), ("Ghee", 0.02), ("Eggs", 1.0)],
+    "Roti Tisu": [("Wheat Flour", 0.10), ("Ghee", 0.03), ("Condensed Milk", 0.02)],
+    "Thosai": [("Rice", 0.10), ("Curry Powder", 0.005)],
+    "Chapati": [("Wheat Flour", 0.10), ("Ghee", 0.01)],
+    "Murtabak": [("Wheat Flour", 0.20), ("Mutton", 0.15), ("Eggs", 1.5), ("Vegetables", 0.04)],
+    # -- mamak rice & noodles --
+    "Nasi Lemak": [("Rice", 0.20), ("Eggs", 1.0), ("Coconut Milk", 0.05), ("Sambal", 0.03), ("Chicken", 0.15)],
+    "Nasi Goreng": [("Rice", 0.25), ("Eggs", 1.0), ("Vegetables", 0.05), ("Chicken", 0.10), ("Curry Powder", 0.005)],
+    "Nasi Goreng Kampung": [("Rice", 0.25), ("Eggs", 1.0), ("Vegetables", 0.08), ("Anchovies", 0.05), ("Sambal", 0.02)],
+    "Nasi Ayam Penyet": [("Rice", 0.20), ("Chicken", 0.25), ("Vegetables", 0.04), ("Sambal", 0.03)],
+    "Mee Goreng Mamak": [("Vegetables", 0.08), ("Eggs", 1.0), ("Chicken", 0.08), ("Curry Powder", 0.005), ("Maggi Noodles", 0.0)],
+    "Maggi Goreng": [("Maggi Noodles", 1.0), ("Vegetables", 0.06), ("Eggs", 1.0), ("Curry Powder", 0.005)],
+    "Kuey Teow Goreng": [("Kuey Teow", 0.25), ("Eggs", 1.0), ("Vegetables", 0.06), ("Chicken", 0.08)],
+    "Bihun Goreng": [("Bihun", 0.22), ("Eggs", 1.0), ("Vegetables", 0.06), ("Chicken", 0.08)],
+    "Ayam Goreng": [("Chicken", 0.30), ("Curry Powder", 0.01)],
+    "Nasi Kandar Plate": [("Rice", 0.25), ("Chicken", 0.15), ("Vegetables", 0.05), ("Curry Powder", 0.01), ("Coconut Milk", 0.04)],
+    # -- fast food --
+    "Chicken Burger": [("Burger Buns", 2.0), ("Chicken", 0.15), ("Vegetables", 0.03), ("Cheese Slices", 1.0)],
+    "Double Cheese Burger": [("Burger Buns", 3.0), ("Beef", 0.18), ("Cheese Slices", 2.0), ("Vegetables", 0.03)],
+    "Beef Burger": [("Burger Buns", 2.0), ("Beef", 0.18), ("Vegetables", 0.03)],
+    "Hotdog": [("Hotdog Buns", 2.0), ("Sausages", 2.0), ("Vegetables", 0.02)],
+    "French Fries": [("Potatoes", 0.25)],
+    "Fried Chicken Bucket (8pc)": [("Chicken", 2.4), ("Curry Powder", 0.05)],
+    "Chicken Chop": [("Chicken", 0.35), ("Potatoes", 0.20), ("Vegetables", 0.05), ("Black Pepper Sauce", 0.05)],
+    "Fish and Chips": [("Fish", 0.30), ("Potatoes", 0.25), ("Vegetables", 0.04)],
+    "Aglio Olio": [("Spaghetti Pasta", 0.20), ("Olive Oil", 0.03), ("Garlic", 0.02), ("Cheese Slices", 0.5)],
+    "Spaghetti Bolognese": [("Spaghetti Pasta", 0.20), ("Beef", 0.15), ("Tomato Sauce", 0.10), ("Cheese Slices", 0.5)],
+    # -- drinks & dessert --
     "Teh Tarik": [("Tea Leaves", 0.008), ("Condensed Milk", 0.08)],
     "Kopi O": [("Tea Leaves", 0.015), ("Condensed Milk", 0.02)],
     "Milo Ais": [("Milo Powder", 0.03), ("Condensed Milk", 0.05)],
     "Teh O Ais": [("Tea Leaves", 0.012), ("Condensed Milk", 0.01)],
-    "Nasi Lemak": [("Rice", 0.20), ("Eggs", 1.0), ("Coconut Milk", 0.05), ("Sambal", 0.03), ("Chicken", 0.15)],
-    "Nasi Goreng": [("Rice", 0.25), ("Eggs", 1.0), ("Vegetables", 0.05), ("Chicken", 0.10), ("Curry Powder", 0.005)],
-    "Mee Goreng Mamak": [("Vegetables", 0.08), ("Eggs", 1.0), ("Chicken", 0.08), ("Curry Powder", 0.005), ("Maggi Noodles", 0.0)],
-    "Maggi Goreng": [("Maggi Noodles", 1.0), ("Vegetables", 0.06), ("Eggs", 1.0), ("Curry Powder", 0.005)],
-    "Murtabak": [("Wheat Flour", 0.20), ("Mutton", 0.15), ("Eggs", 1.5), ("Vegetables", 0.04)],
-    "Ayam Goreng": [("Chicken", 0.30), ("Curry Powder", 0.01)],
-    "Nasi Kandar Plate": [("Rice", 0.25), ("Chicken", 0.15), ("Vegetables", 0.05), ("Curry Powder", 0.01), ("Coconut Milk", 0.04)],
-    "Thosai": [("Rice", 0.10), ("Curry Powder", 0.005)],
-    "Chapati": [("Wheat Flour", 0.10), ("Ghee", 0.01)],
+    "Iced Lemon Tea": [("Tea Leaves", 0.010), ("Lemon", 0.05), ("Soda Syrup", 0.02)],
+    "Soda": [("Soda Syrup", 0.04)],
+    "Ice Cream Sundae": [("Ice Cream", 0.15), ("Condensed Milk", 0.02)],
 }
 
 
