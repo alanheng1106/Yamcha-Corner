@@ -13,7 +13,12 @@ const DEFAULT_BASE =
   process.env.NEXT_PUBLIC_BI_API_URL ??
   'http://localhost:8000'
 
-const TIMEOUT_MS = 5000
+// Real-data endpoints are compute-heavy: the forecast fits an ML model
+// (plus walk-forward validation) per product on every request, and
+// sales/summary runs several aggregate queries. 5s aborted them on the
+// production database; 90s covers worst-case cold requests while still
+// failing eventually rather than hanging a page load forever.
+const TIMEOUT_MS = 90_000
 
 export type BiMeta = {
   generated_at?: string
