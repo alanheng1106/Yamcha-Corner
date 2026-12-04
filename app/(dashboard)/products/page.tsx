@@ -267,17 +267,14 @@ export default function ProductsPage() {
                   <SortableTableHead column="category" label="Category" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} />
                   <SortableTableHead column="selling_price" label="Selling Price (RM)" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} align="right" />
                   <SortableTableHead column="unit_cost" label="Unit Cost (RM)" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} align="right" />
-                  <SortableTableHead column="recipe_count" label="Recipe Rows" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} align="right" />
+                  <SortableTableHead column="margin" label="Margin (RM)" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} align="right" />
                   <SortableTableHead column="is_active" label="Status" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} />
                   <TableHead className="w-12" />
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {paged.map((product) => {
-                  const margin =
-                    product.selling_price > 0
-                      ? ((product.selling_price - product.unit_cost) / product.selling_price) * 100
-                      : 0;
+                  const margin = product.selling_price - product.unit_cost;
                   return (
                     <TableRow key={product.id}>
                       <TableCell className="font-medium">{product.name}</TableCell>
@@ -289,7 +286,7 @@ export default function ProductsPage() {
                         {Number(product.unit_cost).toFixed(2)}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
-                        {margin.toFixed(0)}%
+                        {margin.toFixed(2)}
                       </TableCell>
                       <TableCell>
                         <Badge variant={product.is_active ? "default" : "secondary"}>
