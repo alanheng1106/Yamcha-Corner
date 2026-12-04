@@ -20,6 +20,14 @@ export const metadata = { title: 'AI Forecast | Yamcha Corner' }
 // ---- API payload types (shapes from services/bi-api, Person 4) ----
 
 type ForecastPoint = { day: string; quantity: number; lower: number; upper: number }
+type Validation = {
+  folds?: number
+  steps?: number
+  ml_mae?: number
+  ml_mape_pct?: number
+  naive_mae?: number
+  selected?: string
+}
 type ForecastProduct = {
   product_name: string
   method: string
@@ -30,6 +38,8 @@ type ForecastProduct = {
   insight: string
   history_days: number
   simulated_history: boolean
+  validation?: Validation | null
+  feature_importances?: Record<string, number>
   points: ForecastPoint[]
 }
 type ForecastData = { horizon_days: number; products: ForecastProduct[] }
@@ -41,6 +51,7 @@ const TREND_META = {
 } as const
 
 const METHOD_LABEL: Record<string, string> = {
+  ml_gbm: 'Gradient-boosted ML (lags + calendar features)',
   holt_winters: 'Holt-Winters (trend + weekly seasonality)',
   fallback: 'Moving average + trend fallback',
 }
@@ -55,7 +66,7 @@ export default function Page() {
     <div className="space-y-6">
       <PageHeader
         title="AI Forecast"
-        description="30-day per-product demand forecast from the BI service, re-modelled on every request."
+        description="30-day demand forecast, re-modelled on every request: gradient-boosted ML competes with statistical models and walk-forward validation picks the winner per product."
       />
       <Suspense fallback={<ForecastSkeleton />}>
         <ForecastContent />
@@ -145,6 +156,11 @@ async function ForecastContent() {
                   <dt className="text-xs text-muted-foreground">Model</dt>
                   <dd className="font-medium">
                     {METHOD_LABEL[p.method] ?? p.method}
+                    {p.method === 'ml_gbm' && (
+                      <Badge variant="secondary" className="ml-2">
+                        ML
+                      </Badge>
+                    )}
                   </dd>
                 </div>
                 <div>
@@ -170,6 +186,37 @@ async function ForecastContent() {
                   </dd>
                 </div>
               </dl>
+              {p.validation && (
+                <p className="mt-3 text-xs text-muted-foreground">
+                  {p.validation.selected === 'ml_gbm' ? (
+                    <>
+                      ML selected by walk-forward validation (
+                      {p.validation.folds} folds × {p.validation.steps} days):
+                      MAE {p.validation.ml_mae} vs naive {p.validation.naive_mae}{' '}
+                      (MAPE {p.validation.ml_mape_pct}%).
+                    </>
+                  ) : (
+                    <>
+                      Walk-forward validation ({p.validation.folds} folds ×{' '}
+                      {p.validation.steps} days): the statistical model matched
+                      or beat ML (MAE {p.validation.ml_mae} vs naive{' '}
+                      {p.validation.naive_mae}), so it serves this forecast.
+                    </>
+                  )}
+                </p>
+              )}
+              {p.method === 'ml_gbm' &&
+                p.feature_importances &&
+                Object.keys(p.feature_importances).length > 0 && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Top features:{' '}
+                    {Object.entries(p.feature_importances)
+                      .sort((a, b) => b[1] - a[1])
+                      .slice(0, 3)
+                      .map(([name]) => name)
+                      .join(', ')}
+                  </p>
+                )}
             </CardContent>
           </Card>
         )

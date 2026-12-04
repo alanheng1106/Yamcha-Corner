@@ -4,11 +4,18 @@ Holt-Winters (additive trend + additive weekly seasonality) when the history
 is long enough (>= MIN_DAYS_FOR_HW); otherwise a fallback of moving average
 + linear regression with multiplicative day-of-week factors.
 
+Since the ML upgrade: when history >= MIN_DAYS_FOR_ML, a gradient-boosted
+model (app.services.ml_forecasting) competes with the statistical baseline.
+Walk-forward validation on the series tail picks the winner per product —
+the ML model serves the forecast only when it beats the naive baseline
+out-of-sample, and every response reports which method ran and its
+validation score. Never hide which model ran.
+
 Pure functions: pandas DataFrames in, plain dicts out. No HTTP, no DB.
 
 Every product's result carries:
 - forecast points (day, quantity, lower, upper) for 7 and 30 days
-- method used ("holt_winters" | "fallback") — never hide which model ran
+- method used ("ml_gbm" | "holt_winters" | "fallback") — never hide which model ran
 - trend direction (growing/declining/stable) and % change vs previous
   equivalent period
 - a one-line insight string; if the history is mostly simulated data the
@@ -24,6 +31,12 @@ from typing import Any
 import numpy as np
 import pandas as pd
 from statsmodels.tsa.holtwinters import ExponentialSmoothing
+
+from app.services.ml_forecasting import (
+    MIN_DAYS_FOR_ML,
+    ml_forecast,
+    walk_forward_scores,
+)
 
 FORECAST_DAYS_SHORT = 7
 FORECAST_DAYS_LONG = 30
@@ -46,6 +59,11 @@ class ProductForecast:
     insight: str = ""
     history_days: int = 0
     simulated_history: bool = True
+    # Walk-forward out-of-sample score of the chosen method (None when
+    # the series is too short to validate honestly).
+    validation: dict[str, Any] | None = None
+    # Top features driving an ML forecast (empty for statistical).
+    feature_importances: dict[str, float] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -59,6 +77,8 @@ class ProductForecast:
             "insight": self.insight,
             "history_days": self.history_days,
             "simulated_history": self.simulated_history,
+            "validation": self.validation,
+            "feature_importances": self.feature_importances,
             "points": self.points,
         }
 
@@ -228,6 +248,25 @@ def forecast_products(
             method = "fallback"
             fc, residuals = _fallback_forecast(series, horizon, start)
 
+        # ML upgrade: with enough history, a gradient-boosted model
+        # competes for this product. It serves the forecast only when its
+        # walk-forward validation beats the naive baseline (repeat-last-
+        # week) — honest out-of-sample selection, never ML-for-ML's-sake.
+        validation: dict[str, Any] | None = None
+        importances: dict[str, float] = {}
+        if n_days >= MIN_DAYS_FOR_ML:
+            try:
+                validation = walk_forward_scores(series)
+                if validation is not None and validation["ml_mae"] < validation["naive_mae"]:
+                    fc, residuals, importances = ml_forecast(series, horizon, start)
+                    method = "ml_gbm"
+                    validation["selected"] = "ml_gbm"
+                elif validation is not None:
+                    validation["selected"] = "statistical"
+            except Exception:  # noqa: BLE001 — ML must never break the
+                # endpoint; a statistical forecast always answers.
+                validation = None
+
         resid_std = float(np.std(residuals)) if len(residuals) else 0.0
         direction, pct, prev, nxt = _trend_and_pct(series, fc, horizon)
 
@@ -253,6 +292,8 @@ def forecast_products(
             insight=_insight(str(pname), direction, pct, nxt, horizon, simulated),
             history_days=n_days,
             simulated_history=simulated,
+            validation=validation,
+            feature_importances=importances,
         )
         results.append(pf.to_dict())
 
