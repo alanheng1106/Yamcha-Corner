@@ -57,7 +57,9 @@ const EMPTY_FORM: FormState = {
   expiry_date: "",
 };
 
-const COMMON_UNITS = ["kg", "g", "L", "ml", "pc", "can", "pack"];
+// Common Malaysian kitchen stock units: kg/g for bulk dry goods, L/ml for
+// liquids, and piece-based units (pc/box/pack/bottle/tin/sack) for the rest.
+const COMMON_UNITS = ["kg", "g", "L", "ml", "pc", "box", "pack", "bottle", "tin", "sack"];
 
 export default function IngredientsPage() {
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);

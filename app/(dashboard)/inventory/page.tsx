@@ -166,6 +166,7 @@ export default function InventoryPage() {
     const value = Number(qty);
     if (!qty || Number.isNaN(value) || value < 0) return "Quantity must be a number of 0 or more.";
     if (action !== "adjustment" && value <= 0) return "Quantity must be greater than 0.";
+    if (!Number.isInteger(value)) return "Quantity must be a whole number.";
     return null;
   }
 
@@ -331,10 +332,10 @@ export default function InventoryPage() {
                       </TableCell>
                       <TableCell>{row.ingredient?.unit ?? "—"}</TableCell>
                       <TableCell className="text-right tabular-nums">
-                        {Number(row.quantity).toFixed(2)}
+                        {Math.round(Number(row.quantity))}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
-                        {Number(row.reorder_level).toFixed(2)}
+                        {Math.round(Number(row.reorder_level))}
                       </TableCell>
                       <TableCell>
                         <Badge variant={lowStock ? "destructive" : "secondary"}>
@@ -386,7 +387,7 @@ export default function InventoryPage() {
               {selected?.ingredient?.name}
               {action === "adjustment"
                 ? " — set the counted quantity; the difference is recorded as a movement."
-                : ` — current quantity: ${Number(selected?.quantity ?? 0).toFixed(2)} ${selected?.ingredient?.unit ?? ""}`}
+                : ` — current quantity: ${Math.round(Number(selected?.quantity ?? 0))} ${selected?.ingredient?.unit ?? ""}`}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
@@ -400,8 +401,8 @@ export default function InventoryPage() {
                 id="qty"
                 type="number"
                 min="0"
-                step="0.01"
-                placeholder={action === "adjustment" ? "e.g. 12.5" : "e.g. 5"}
+                step="1"
+                placeholder={action === "adjustment" ? "e.g. 12" : "e.g. 5"}
                 value={qty}
                 onChange={(e) => setQty(e.target.value)}
               />
@@ -523,10 +524,10 @@ export default function InventoryPage() {
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right">
-                        {Number(m.quantity).toFixed(2)}
+                        {Math.round(Number(m.quantity))}
                       </TableCell>
                       <TableCell className="text-right">
-                        {Number(m.balance_after).toFixed(2)}
+                        {Math.round(Number(m.balance_after))}
                       </TableCell>
                       <TableCell className="max-w-[180px] truncate">
                         {m.reference_note ?? "—"}
