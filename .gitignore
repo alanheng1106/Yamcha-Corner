@@ -43,3 +43,4 @@ next-env.d.ts
 venv/
 services/data-gen/scenario.json
 __pycache__/
+services/bi-api/.cache/
