@@ -3,13 +3,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BoxesIcon } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import type { Ingredient } from "@/types/inventory";
+import type { Supplier } from "@/types/inventory";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { SortableTableHead, sortRows } from "@/components/sortable-table-head";
+import { DataTableToolbar } from "@/components/data-table-toolbar";
 import { DataTablePagination } from "@/components/data-table-pagination";
+import { DatePicker } from "@/components/date-picker";
 import { RowActions } from "@/components/row-actions";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -39,10 +41,13 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 
-type Product = {
+type Ingredient = {
   id: string;
   name: string;
-  unit_cost: number;
+  unit: string;
+  supplier_id: string | null;
+  cost_per_unit: number;
+  expiry_date: string | null;
 };
 
 type InventoryRow = {
@@ -51,7 +56,15 @@ type InventoryRow = {
   quantity: number;
   reorder_level: number;
   updated_at: string;
-  ingredient: Ingredient | null;
+};
+
+// One row per ingredient: master data joined with its inventory position.
+type CombinedRow = Ingredient & {
+  inventory_id: string | null;
+  quantity: number;
+  reorder_level: number;
+  updated_at: string | null;
+  supplier_name: string;
 };
 
 type MovementRow = {
@@ -66,6 +79,26 @@ type MovementRow = {
 
 type StockAction = "stock_in" | "stock_out" | "adjustment";
 
+type FormState = {
+  name: string;
+  unit: string;
+  supplier_id: string;
+  cost_per_unit: string;
+  expiry_date: string;
+};
+
+const EMPTY_FORM: FormState = {
+  name: "",
+  unit: "",
+  supplier_id: "none",
+  cost_per_unit: "",
+  expiry_date: "",
+};
+
+// Common Malaysian kitchen stock units: kg/g for bulk dry goods, L/ml for
+// liquids, and piece-based units (pc/box/pack/bottle/tin/sack) for the rest.
+const COMMON_UNITS = ["kg", "g", "L", "ml", "pc", "box", "pack", "bottle", "tin", "sack", "tray"];
+
 const MOVEMENT_LABELS: Record<string, { label: string; className: string }> = {
   stock_in: { label: "Stock In", className: "bg-emerald-100 text-emerald-800" },
   stock_out: { label: "Stock Out", className: "bg-amber-100 text-amber-800" },
@@ -74,53 +107,103 @@ const MOVEMENT_LABELS: Record<string, { label: string; className: string }> = {
   sale: { label: "Sale", className: "bg-purple-100 text-purple-800" },
 };
 
+function ExpiryCell({ date }: { date: string | null }) {
+  if (!date) return <span className="text-zinc-400">—</span>;
+  const expiry = new Date(date + "T00:00:00");
+  const daysLeft = Math.ceil((expiry.getTime() - Date.now()) / 86400000);
+  if (daysLeft < 0) return <Badge variant="destructive">Expired</Badge>;
+  if (daysLeft <= 7) return <Badge className="bg-amber-100 text-amber-800">{daysLeft}d left</Badge>;
+  return <span>{date}</span>;
+}
+
 export default function InventoryPage() {
-  const [rows, setRows] = useState<InventoryRow[]>([]);
+  const [rows, setRows] = useState<CombinedRow[]>([]);
   const [movements, setMovements] = useState<MovementRow[]>([]);
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [sortColumn, setSortColumn] = useState<string | null>(null);
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
 
+  // stock action dialog (stock in / out / adjust)
   const [action, setAction] = useState<StockAction | null>(null);
-  const [selected, setSelected] = useState<InventoryRow | null>(null);
+  const [selected, setSelected] = useState<CombinedRow | null>(null);
   const [qty, setQty] = useState("");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
 
-  const [historyOpen, setHistoryOpen] = useState(false);
+  // ingredient add/edit dialog
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editing, setEditing] = useState<Ingredient | null>(null);
+  const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const [ingSaving, setIngSaving] = useState(false);
 
-  const [saleOpen, setSaleOpen] = useState(false);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [saleProduct, setSaleProduct] = useState<string>("");
-  const [saleQty, setSaleQty] = useState("1");
-  const [saleSaving, setSaleSaving] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   const fetchData = useCallback(async () => {
     setError(null);
     const client = createClient();
-    const [{ data: invData, error: invError }, { data: movData, error: movError }] =
-      await Promise.all([
-        client
-          .from("inventory")
-          .select(
-            "id, ingredient_id, quantity, reorder_level, updated_at, ingredient:ingredients(*)"
-          )
-          .order("updated_at", { ascending: false }),
-        client
-          .from("stock_movements")
-          .select(
-            "id, movement_type, quantity, balance_after, reference_note, created_at, ingredient:ingredients(name)"
-          )
-          .order("created_at", { ascending: false })
-          .limit(100),
-      ]);
+    const [
+      { data: invData, error: invError },
+      { data: movData, error: movError },
+      { data: supData, error: supError },
+    ] = await Promise.all([
+      client.from("ingredients").select("*").order("name"),
+      client
+        .from("stock_movements")
+        .select(
+          "id, movement_type, quantity, balance_after, reference_note, created_at, ingredient:ingredients(name)"
+        )
+        .order("created_at", { ascending: false })
+        .limit(100),
+      client.from("suppliers").select("id, name").order("name"),
+    ]);
 
     if (invError) setError(invError.message);
-    else setRows(invData ?? []);
+    else {
+      // join with inventory in one query: Supabase nested select keeps
+      // the ingredient -> inventory relation without a second round trip
+      const { data: invRows, error: invJoinError } = await client
+        .from("ingredients")
+        .select(
+          "id, name, unit, supplier_id, cost_per_unit, expiry_date, inventory(id, ingredient_id, quantity, reorder_level, updated_at)"
+        )
+        .order("name");
+      if (invJoinError) {
+        setError(invJoinError.message);
+      } else {
+        const combined: CombinedRow[] = (invRows ?? []).map((r) => {
+          const inv = (r.inventory ?? [])[0] as
+            | { id: string; ingredient_id: string; quantity: number; reorder_level: number; updated_at: string }
+            | undefined;
+          return {
+            id: r.id,
+            name: r.name,
+            unit: r.unit,
+            supplier_id: r.supplier_id,
+            cost_per_unit: Number(r.cost_per_unit),
+            expiry_date: r.expiry_date,
+            inventory_id: inv?.id ?? null,
+            quantity: Number(inv?.quantity ?? 0),
+            reorder_level: Number(inv?.reorder_level ?? 0),
+            updated_at: inv?.updated_at ?? null,
+            supplier_name: "—",
+          };
+        });
+        // second pass for supplier names (suppliers fetched in parallel)
+        const supMap = new Map((supData ?? []).map((s) => [s.id, s.name]));
+        for (const row of combined) {
+          row.supplier_name = row.supplier_id ? (supMap.get(row.supplier_id) ?? "—") : "—";
+        }
+        setRows(combined);
+      }
+    }
     if (movError) toast.error("Could not load movements", { description: movError.message });
     else setMovements(movData ?? []);
+    if (supError) toast.error("Could not load suppliers", { description: supError.message });
+    else setSuppliers(supData ?? []);
     setLoading(false);
   }, []);
 
@@ -128,15 +211,16 @@ export default function InventoryPage() {
     fetchData();
   }, [fetchData]);
 
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter((r) => r.name.toLowerCase().includes(q));
+  }, [rows, search]);
+
   const sortedRows = useMemo(() => {
-    const withName = rows.map((r) => ({
-      ...r,
-      ingredient_name: r.ingredient?.name ?? "Unknown ingredient",
-      unit: r.ingredient?.unit ?? "—",
-    }));
-    if (!sortColumn) return withName;
-    return sortRows(withName, sortColumn, sortDirection);
-  }, [rows, sortColumn, sortDirection]);
+    if (!sortColumn) return filtered;
+    return sortRows(filtered, sortColumn, sortDirection);
+  }, [filtered, sortColumn, sortDirection]);
 
   function handleSort(column: string) {
     if (sortColumn === column) {
@@ -155,7 +239,7 @@ export default function InventoryPage() {
     safePage * ROWS_PER_PAGE
   );
 
-  function openAction(act: StockAction, row: InventoryRow) {
+  function openAction(act: StockAction, row: CombinedRow) {
     setAction(act);
     setSelected(row);
     setQty("");
@@ -168,6 +252,12 @@ export default function InventoryPage() {
     if (action !== "adjustment" && value <= 0) return "Quantity must be greater than 0.";
     if (!Number.isInteger(value)) return "Quantity must be a whole number.";
     return null;
+  }
+
+  async function getBranchId(client: ReturnType<typeof createClient>): Promise<string> {
+    const { data } = await client.from("branches").select("id").limit(1).maybeSingle();
+    if (!data) throw new Error("No branch found. Run the seed script first.");
+    return data.id;
   }
 
   async function handleSave() {
@@ -186,20 +276,20 @@ export default function InventoryPage() {
       const { error: rpcError } =
         action === "stock_in"
           ? await client.rpc("add_stock", {
-              p_ingredient_id: selected.ingredient_id,
+              p_ingredient_id: selected.id,
               p_branch_id: branchId,
               p_quantity: Number(qty),
               p_note: noteValue,
             })
           : action === "stock_out"
             ? await client.rpc("remove_stock", {
-                p_ingredient_id: selected.ingredient_id,
+                p_ingredient_id: selected.id,
                 p_branch_id: branchId,
                 p_quantity: Number(qty),
                 p_note: noteValue,
               })
             : await client.rpc("adjust_stock", {
-                p_ingredient_id: selected.ingredient_id,
+                p_ingredient_id: selected.id,
                 p_branch_id: branchId,
                 p_new_quantity: Number(qty),
                 p_note: noteValue,
@@ -225,71 +315,125 @@ export default function InventoryPage() {
     }
   }
 
-  async function getBranchId(client: ReturnType<typeof createClient>): Promise<string> {
-    const { data } = await client.from("branches").select("id").limit(1).maybeSingle();
-    if (!data) throw new Error("No branch found. Run the seed script first.");
-    return data.id;
+  // ---- ingredient master data CRUD (merged from the old Ingredients page) ----
+
+  function openAdd() {
+    setEditing(null);
+    setForm(EMPTY_FORM);
+    setDialogOpen(true);
   }
 
-  async function openSale() {
-    setSaleProduct("");
-    setSaleQty("1");
-    setSaleOpen(true);
-    const { data, error } = await createClient()
-      .from("products")
-      .select("id, name, unit_cost")
-      .eq("is_active", true)
-      .order("name");
-    if (error) toast.error("Could not load products", { description: error.message });
-    else setProducts(data ?? []);
+  function openEdit(ingredient: Ingredient) {
+    setEditing(ingredient);
+    setForm({
+      name: ingredient.name,
+      unit: ingredient.unit,
+      supplier_id: ingredient.supplier_id ?? "none",
+      cost_per_unit: String(ingredient.cost_per_unit),
+      expiry_date: ingredient.expiry_date ?? "",
+    });
+    setDialogOpen(true);
   }
 
-  async function handleSale() {
-    const qty = Number(saleQty);
-    if (!saleProduct) {
-      toast.error("Please choose a product.");
-      return;
-    }
-    if (!saleQty || Number.isNaN(qty) || qty <= 0 || !Number.isInteger(qty)) {
-      toast.error("Sale quantity must be a whole number greater than 0.");
+  function validateForm(): string | null {
+    if (!form.name.trim()) return "Name is required.";
+    if (!form.unit.trim()) return "Unit is required (e.g. kg, pc).";
+    const cost = Number(form.cost_per_unit);
+    if (!form.cost_per_unit || Number.isNaN(cost) || cost < 0)
+      return "Cost per unit must be a number of 0 or more.";
+    return null;
+  }
+
+  async function handleSaveIngredient() {
+    const validationError = validateForm();
+    if (validationError) {
+      toast.error(validationError);
       return;
     }
 
-    setSaleSaving(true);
-    try {
-      const client = createClient();
-      const branchId = await getBranchId(client);
-      // TEMPORARY demo-only form. After merging, Person 4's sales_items should
-      // trigger the same record_sale logic (via POST /api/bi/sales or a trigger)
-      // instead of this manual form.
-      const { data, error: rpcError } = await client.rpc("record_sale", {
-        p_product_id: saleProduct,
-        p_branch_id: branchId,
-        p_quantity: qty,
-      });
-      if (rpcError) {
-        toast.error("Could not record sale", { description: rpcError.message });
-        return;
+    setIngSaving(true);
+    const payload = {
+      name: form.name.trim(),
+      unit: form.unit.trim(),
+      supplier_id: form.supplier_id === "none" ? null : form.supplier_id,
+      cost_per_unit: Number(form.cost_per_unit),
+      expiry_date: form.expiry_date || null,
+    };
+
+    const { error: saveError } = editing
+      ? await createClient().from("ingredients").update(payload).eq("id", editing.id)
+      : await createClient().from("ingredients").insert(payload);
+
+    if (saveError) {
+      toast.error("Could not save ingredient", { description: saveError.message });
+      setIngSaving(false);
+      return;
+    }
+
+    // New ingredients start with an inventory row (quantity 0) at the main
+    // branch, so stock operations work right away.
+    if (!editing) {
+      const { data: branch } = await createClient()
+        .from("branches")
+        .select("id")
+        .limit(1)
+        .single();
+      const { data: created } = await createClient()
+        .from("ingredients")
+        .select("id")
+        .eq("name", payload.name)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (branch && created) {
+        await createClient().rpc("create_inventory_row", {
+          p_ingredient_id: created.id,
+          p_branch_id: branch.id,
+          p_quantity: 0,
+          p_reorder_level: 0,
+        });
       }
-      toast.success(`Sale recorded${data?.total_cost ? ` (ingredient cost: RM ${Number(data.total_cost).toFixed(2)})` : ""}`);
-      setSaleOpen(false);
-      fetchData();
-    } finally {
-      setSaleSaving(false);
     }
+
+    toast.success(editing ? "Ingredient updated" : "Ingredient added");
+    setDialogOpen(false);
+    setIngSaving(false);
+    fetchData();
+  }
+
+  async function handleDelete(ingredient: Ingredient) {
+    if (!confirm(`Delete "${ingredient.name}"? This also removes its inventory and recipe links.`)) {
+      return;
+    }
+    const { error: deleteError } = await createClient()
+      .from("ingredients")
+      .delete()
+      .eq("id", ingredient.id);
+    if (deleteError) {
+      toast.error("Could not delete ingredient", { description: deleteError.message });
+      return;
+    }
+    toast.success("Ingredient deleted");
+    fetchData();
   }
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Inventory"
-        description="Current stock levels, stock in / out / adjustments, and movement history."
+        description="One view per ingredient: stock level, cost, supplier and expiry, with stock in / out / adjust and movement history."
       >
-        <Button onClick={openSale}>Record Sale</Button>
+        <Button onClick={openAdd}>Add Ingredient</Button>
         <Button variant="outline" onClick={() => setHistoryOpen(true)}>
           Movement History
         </Button>
       </PageHeader>
+
+      <DataTableToolbar
+        searchValue={search}
+        onSearchChange={setSearch}
+        placeholder="Search ingredients..."
+      />
 
       {error && (
         <div className="rounded-md border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive">
@@ -298,63 +442,74 @@ export default function InventoryPage() {
       )}
 
       {loading ? (
-        <TableSkeleton columns={6} />
+        <TableSkeleton columns={8} />
       ) : rows.length === 0 ? (
         <EmptyState
           icon={BoxesIcon}
-          title="No inventory yet"
-          description="Add ingredients first, then receive stock to see them here."
+          title="No ingredients yet"
+          description="Add your first ingredient — its stock row is created automatically."
+        />
+      ) : filtered.length === 0 ? (
+        <EmptyState
+          icon={BoxesIcon}
+          title="No ingredients found"
+          description="Try a different search term."
         />
       ) : (
         <div className="space-y-2">
-          <div className="overflow-hidden rounded-md border">
+          <div className="overflow-x-auto rounded-md border">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <SortableTableHead column="ingredient_name" label="Ingredient" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} />
+                  <SortableTableHead column="name" label="Ingredient" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} />
                   <SortableTableHead column="unit" label="Unit" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} />
-                  <SortableTableHead column="quantity" label="Quantity" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} align="right" />
+                  <SortableTableHead column="quantity" label="Stock Qty" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} align="right" />
                   <SortableTableHead column="reorder_level" label="Reorder Level" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} align="right" />
                   <TableHead>Status</TableHead>
-                  <SortableTableHead column="updated_at" label="Updated" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} />
+                  <SortableTableHead column="cost_per_unit" label="Cost / Unit (RM)" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} align="right" />
+                  <SortableTableHead column="supplier_name" label="Supplier" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} />
+                  <SortableTableHead column="expiry_date" label="Expiry" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} />
                   <TableHead className="w-12" />
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {pagedRows.map((row) => {
-                  const lowStock =
-                    Number(row.reorder_level) > 0 &&
-                    Number(row.quantity) <= Number(row.reorder_level);
+                  const lowStock = row.reorder_level > 0 && row.quantity <= row.reorder_level;
                   return (
                     <TableRow key={row.id}>
-                      <TableCell className="font-medium">
-                        {row.ingredient?.name ?? "Unknown ingredient"}
-                      </TableCell>
-                      <TableCell>{row.ingredient?.unit ?? "—"}</TableCell>
+                      <TableCell className="font-medium">{row.name}</TableCell>
+                      <TableCell>{row.unit}</TableCell>
                       <TableCell className="text-right tabular-nums">
-                        {Math.round(Number(row.quantity))}
+                        {Math.round(row.quantity)}
                       </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {Math.round(Number(row.reorder_level))}
+                      <TableCell className="text-right tabular-nums text-muted-foreground">
+                        {Math.round(row.reorder_level)}
                       </TableCell>
                       <TableCell>
                         <Badge variant={lowStock ? "destructive" : "secondary"}>
                           {lowStock ? "Low Stock" : "OK"}
                         </Badge>
                       </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {row.cost_per_unit.toFixed(2)}
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">{row.supplier_name}</TableCell>
                       <TableCell>
-                        {new Date(row.updated_at).toLocaleString("en-MY", {
-                          dateStyle: "medium",
-                          timeStyle: "short",
-                        })}
+                        <ExpiryCell date={row.expiry_date} />
                       </TableCell>
                       <TableCell>
                         <RowActions
-                          label={row.ingredient?.name ?? "Ingredient"}
+                          label={row.name}
                           actions={[
                             { label: "Stock In", onSelect: () => openAction("stock_in", row) },
                             { label: "Stock Out", onSelect: () => openAction("stock_out", row) },
                             { label: "Adjust", onSelect: () => openAction("adjustment", row) },
+                            { label: "Edit", onSelect: () => openEdit(row) },
+                            {
+                              label: "Delete",
+                              onSelect: () => handleDelete(row),
+                              destructive: true,
+                            },
                           ]}
                         />
                       </TableCell>
@@ -375,6 +530,7 @@ export default function InventoryPage() {
         </div>
       )}
 
+      {/* Stock action dialog */}
       <Dialog open={action !== null} onOpenChange={(open) => !open && setAction(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -384,10 +540,10 @@ export default function InventoryPage() {
               {action === "adjustment" && "Adjust Stock"}
             </DialogTitle>
             <DialogDescription>
-              {selected?.ingredient?.name}
+              {selected?.name}
               {action === "adjustment"
                 ? " — set the counted quantity; the difference is recorded as a movement."
-                : ` — current quantity: ${Math.round(Number(selected?.quantity ?? 0))} ${selected?.ingredient?.unit ?? ""}`}
+                : ` — current quantity: ${Math.round(Number(selected?.quantity ?? 0))} ${selected?.unit ?? ""}`}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
@@ -395,7 +551,7 @@ export default function InventoryPage() {
               <Label htmlFor="qty">
                 {action === "adjustment"
                   ? "New counted quantity"
-                  : `Quantity (${selected?.ingredient?.unit ?? ""})`}
+                  : `Quantity (${selected?.unit ?? ""})`}
               </Label>
               <Input
                 id="qty"
@@ -434,63 +590,102 @@ export default function InventoryPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={saleOpen} onOpenChange={setSaleOpen}>
+      {/* Ingredient add/edit dialog */}
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Record Sale (Demo)</DialogTitle>
+            <DialogTitle>{editing ? "Edit Ingredient" : "Add Ingredient"}</DialogTitle>
             <DialogDescription>
-              Stock is deducted automatically from each recipe ingredient. This is a
-              temporary demo form; the real sales flow comes from Person 4&apos;s module
-              after merging.
+              Name, unit, cost and supplier. The stock row is created automatically.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label>Product</Label>
-              <Select
-                value={saleProduct}
-                onValueChange={(v) => setSaleProduct(v ?? "")}
-                items={products.map((p) => ({
-                  value: p.id,
-                  label: `${p.name} (cost RM ${Number(p.unit_cost).toFixed(2)})`,
-                }))}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder={products.length === 0 ? "Loading products..." : "Select product"} />
-                </SelectTrigger>
-                <SelectContent>
-                  {products.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>
-                      {p.name} (cost RM {Number(p.unit_cost).toFixed(2)})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="saleQty">Quantity sold</Label>
+              <Label htmlFor="name">Name</Label>
               <Input
-                id="saleQty"
-                type="number"
-                min="1"
-                step="1"
-                placeholder="e.g. 1"
-                value={saleQty}
-                onChange={(e) => setSaleQty(e.target.value)}
+                id="name"
+                placeholder="e.g. Chicken"
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
               />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="unit">Unit</Label>
+                <Input
+                  id="unit"
+                  placeholder="e.g. kg"
+                  list="common-units"
+                  value={form.unit}
+                  onChange={(e) => setForm({ ...form, unit: e.target.value })}
+                />
+                <datalist id="common-units">
+                  {COMMON_UNITS.map((u) => (
+                    <option key={u} value={u} />
+                  ))}
+                </datalist>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="cost">Cost per unit (RM)</Label>
+                <Input
+                  id="cost"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="e.g. 9.50"
+                  value={form.cost_per_unit}
+                  onChange={(e) => setForm({ ...form, cost_per_unit: e.target.value })}
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Supplier</Label>
+                <Select
+                  value={form.supplier_id}
+                  onValueChange={(value) => setForm({ ...form, supplier_id: value ?? "none" })}
+                  items={[
+                    { value: "none", label: "No supplier" },
+                    ...suppliers.map((s) => ({ value: s.id, label: s.name })),
+                  ]}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Select supplier" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">No supplier</SelectItem>
+                    {suppliers.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {s.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="expiry">Expiry date (optional)</Label>
+                <DatePicker
+                  id="expiry"
+                  value={form.expiry_date || null}
+                  onChange={(v) => setForm({ ...form, expiry_date: v ?? "" })}
+                  placeholder="No expiry"
+                  aria-label="Expiry date"
+                />
+              </div>
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setSaleOpen(false)} disabled={saleSaving}>
+            <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={ingSaving}>
               Cancel
             </Button>
-            <Button onClick={handleSale} disabled={saleSaving}>
-              {saleSaving ? "Recording..." : "Record Sale"}
+            <Button onClick={handleSaveIngredient} disabled={ingSaving}>
+              {ingSaving ? "Saving..." : editing ? "Save Changes" : "Add Ingredient"}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
+      {/* Movement history dialog */}
       <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
