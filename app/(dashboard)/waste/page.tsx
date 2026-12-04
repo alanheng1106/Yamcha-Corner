@@ -418,7 +418,14 @@ export default function WastePage() {
         <div className="grid grid-cols-1 items-end gap-3 md:grid-cols-5">
           <div className="space-y-1.5 md:col-span-2">
             <Label htmlFor="waste-ingredient">Ingredient</Label>
-            <Select value={ingredientId} onValueChange={(v) => setIngredientId(v ?? "")}>
+            <Select
+              value={ingredientId}
+              onValueChange={(v) => setIngredientId(v ?? "")}
+              items={ingredients.map((i) => ({
+                value: i.id,
+                label: `${i.name} (${i.unit})`,
+              }))}
+            >
               <SelectTrigger className="w-full" id="waste-ingredient">
                 <SelectValue placeholder="Search / select ingredient" />
               </SelectTrigger>

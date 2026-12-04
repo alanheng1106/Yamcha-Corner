@@ -300,6 +300,10 @@ export default function RecipesPage() {
                                   onValueChange={(value) =>
                                     updateRow(index, { ingredient_id: value ?? "" })
                                   }
+                                  items={ingredients.map((i) => ({
+                                    value: i.id,
+                                    label: i.name,
+                                  }))}
                                 >
                                   <SelectTrigger className="w-full min-w-44">
                                     <SelectValue placeholder="Select ingredient" />

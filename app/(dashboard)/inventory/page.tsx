@@ -447,7 +447,14 @@ export default function InventoryPage() {
           <div className="space-y-4">
             <div className="space-y-2">
               <Label>Product</Label>
-              <Select value={saleProduct} onValueChange={(v) => setSaleProduct(v ?? "")}>
+              <Select
+                value={saleProduct}
+                onValueChange={(v) => setSaleProduct(v ?? "")}
+                items={products.map((p) => ({
+                  value: p.id,
+                  label: `${p.name} (cost RM ${Number(p.unit_cost).toFixed(2)})`,
+                }))}
+              >
                 <SelectTrigger className="w-full">
                   <SelectValue placeholder={products.length === 0 ? "Loading products..." : "Select product"} />
                 </SelectTrigger>

@@ -377,6 +377,10 @@ export default function IngredientsPage() {
               <Select
                 value={form.supplier_id}
                 onValueChange={(value) => setForm({ ...form, supplier_id: value ?? "none" })}
+                items={[
+                  { value: "none", label: "No supplier" },
+                  ...suppliers.map((s) => ({ value: s.id, label: s.name })),
+                ]}
               >
                 <SelectTrigger className="w-full">
                   <SelectValue placeholder="Select supplier" />
