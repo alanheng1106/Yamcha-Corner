@@ -13,6 +13,16 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { Database } from "@/lib/supabase/database.types";
+import { Cell, Pie, PieChart as RechartsPieChart } from "recharts";
+import {
+  ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from "@/components/ui/chart";
+import { AreaChart } from "@/components/bi/area-chart";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
@@ -107,13 +117,15 @@ const CATEGORY_BADGE: Record<string, string> = {
   other: "bg-zinc-100 text-zinc-800",
 };
 
-const BAR_COLORS: Record<string, string> = {
-  rent: "bg-purple-500",
-  salary: "bg-blue-500",
-  utilities: "bg-amber-500",
-  ingredients: "bg-orange-500",
-  marketing: "bg-pink-500",
-  other: "bg-zinc-500",
+// Chart colors per category (tailwind palette hexes; recharts needs
+// concrete colors, not var() classes like the bar version used).
+const CATEGORY_COLORS: Record<string, string> = {
+  rent: "#a855f7",
+  salary: "#3b82f6",
+  utilities: "#f59e0b",
+  ingredients: "#f97316",
+  marketing: "#ec4899",
+  other: "#71717a",
 };
 
 function monthStart(year: number, monthIndex: number): string {
@@ -340,27 +352,25 @@ export default function ExpensesPage() {
       .sort((a, b) => b.amount - a.amount);
     const topCategory = breakdown[0] ?? null;
 
-    return { inRange, total, change, count: inRange.length, topCategory, breakdown };
-  }, [records, fromDate, toDate]);
+    // daily trend for the selected range (same date filter as the stats)
+    const byDay = new Map<string, number>();
+    for (const r of inRange) {
+      byDay.set(r.expense_date, (byDay.get(r.expense_date) ?? 0) + Number(r.amount));
+    }
+    const dailyTrend = [...byDay.entries()]
+      .map(([day, amount]) => ({ label: day.slice(5), value: amount }))
+      .sort((a, b) => a.label.localeCompare(b.label));
 
-  // Food waste cost for the same date range (read-only; not copied into
-  // expenses — waste is COGS-adjacent and tracked on the Food Waste page).
-  const [wasteTotal, setWasteTotal] = useState<number | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    const client = createClient();
-    let query = client.from("food_waste_records").select("estimated_cost");
-    if (fromDate) query = query.gte("waste_date", fromDate);
-    if (toDate) query = query.lte("waste_date", toDate);
-    void query.then(({ data, error }) => {
-      if (!cancelled && !error) {
-        setWasteTotal((data ?? []).reduce((sum, r) => sum + Number(r.estimated_cost), 0));
-      }
-    });
-    return () => {
-      cancelled = true;
+    return {
+      inRange,
+      total,
+      change,
+      count: inRange.length,
+      topCategory,
+      breakdown,
+      dailyTrend,
     };
-  }, [fromDate, toDate]);
+  }, [records, fromDate, toDate]);
 
   // ---- recurring generation (owner) ----
 
@@ -689,61 +699,38 @@ export default function ExpensesPage() {
         </StatCard>
       </div>
 
-      {/* Category breakdown + waste read-only line */}
+      {/* Category pie chart + daily trend (same date range filter) */}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>Breakdown by Category</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent>
             {loading ? (
-              <>
-                <Skeleton className="h-5 w-full" />
-                <Skeleton className="h-5 w-full" />
-                <Skeleton className="h-5 w-2/3" />
-              </>
+              <Skeleton className="h-52 w-full" />
             ) : stats.breakdown.length === 0 ? (
               <p className="py-6 text-center text-sm text-muted-foreground">
                 No expenses in the selected range.
               </p>
             ) : (
-              stats.breakdown.map((b) => (
-                <div key={b.category} className="space-y-1">
-                  <div className="flex items-center justify-between text-sm">
-                    <span>{CATEGORY_LABEL[b.category] ?? b.category}</span>
-                    <span className="tabular-nums text-muted-foreground">
-                      {formatRM(b.amount)} · {b.share.toFixed(1)}%
-                    </span>
-                  </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-muted">
-                    <div
-                      className={`h-full rounded-full ${BAR_COLORS[b.category] ?? "bg-zinc-500"}`}
-                      style={{ width: `${Math.max(b.share, 1)}%` }}
-                    />
-                  </div>
-                </div>
-              ))
+              <PieBreakdown breakdown={stats.breakdown} total={stats.total} />
             )}
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle>Food Waste Cost</CardTitle>
+            <CardTitle>Daily Expenses Trend</CardTitle>
           </CardHeader>
           <CardContent>
             {loading ? (
-              <Skeleton className="h-9 w-32" />
+              <Skeleton className="h-52 w-full" />
+            ) : stats.dailyTrend.length < 2 ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">
+                Not enough days with expenses in the selected range to draw a trend.
+              </p>
             ) : (
-              <>
-                <p className="text-3xl font-semibold tabular-nums text-destructive">
-                  {wasteTotal !== null ? formatRM(wasteTotal) : "—"}
-                </p>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  Read-only: estimated cost of food_waste_records in the same date range.
-                  Waste is tracked on the Food Waste page; it is not part of expenses.
-                </p>
-              </>
+              <AreaChart points={stats.dailyTrend} height={208} />
             )}
           </CardContent>
         </Card>
@@ -1083,6 +1070,62 @@ export default function ExpensesPage() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+// Pie chart over the shadcn chart component (Recharts): one slice per
+// category, colors matching the category badges, legend + hover tooltip
+// showing RM amount and % share.
+function PieBreakdown({
+  breakdown,
+  total,
+}: {
+  breakdown: { category: string; amount: number; share: number }[];
+  total: number;
+}) {
+  const config = Object.fromEntries(
+    breakdown.map((b) => [
+      b.category,
+      {
+        label: CATEGORY_LABEL[b.category] ?? b.category,
+        color: CATEGORY_COLORS[b.category] ?? "#71717a",
+      },
+    ])
+  ) satisfies ChartConfig;
+
+  const data = breakdown.map((b) => ({
+    category: b.category,
+    amount: b.amount,
+    fill: CATEGORY_COLORS[b.category] ?? "#71717a",
+  }));
+
+  return (
+    <ChartContainer config={config} className="mx-auto aspect-square max-h-52" style={{ height: 208 }}>
+      <RechartsPieChart>
+        <ChartTooltip
+          content={
+            <ChartTooltipContent
+              hideLabel
+              formatter={(value, name) => (
+                <div className="flex w-full items-center justify-between gap-4">
+                  <span className="text-muted-foreground">{config[name as string]?.label ?? name}</span>
+                  <span className="font-medium tabular-nums">
+                    {formatRM(Number(value))} ·{" "}
+                    {total > 0 ? ((Number(value) / total) * 100).toFixed(1) : "0.0"}%
+                  </span>
+                </div>
+              )}
+            />
+          }
+        />
+        <Pie data={data} dataKey="amount" nameKey="category" innerRadius={45} outerRadius={80} paddingAngle={2} strokeWidth={2}>
+          {data.map((entry) => (
+            <Cell key={entry.category} fill={entry.fill} />
+          ))}
+        </Pie>
+        <ChartLegend content={<ChartLegendContent nameKey="category" />} />
+      </RechartsPieChart>
+    </ChartContainer>
   );
 }
 
