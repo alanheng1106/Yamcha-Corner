@@ -73,5 +73,26 @@ for i in $(seq 1 30); do
   sleep 2
 done
 
+# Warm the analytics caches BEFORE the site takes traffic: the first
+# forecast request fits 33 ML models (~minutes); doing it here means
+# no user ever sees a slow first page load. The disk cache makes this
+# a no-op when the data has not changed since the last deploy.
+if curl -sf http://127.0.0.1:8000/health > /dev/null; then
+  echo "==> Warming analytics caches (forecast + summaries)..."
+  echo "    (This can take a few minutes on a cold cache; it is skipped"
+  echo "     automatically when the cached result is already current.)"
+  for path in \
+    "/api/bi/forecast/products?days=7" \
+    "/api/bi/forecast/products?days=30" \
+    "/api/bi/sales/summary" \
+    "/api/bi/peak-hours" \
+    "/api/bi/profit/summary" \
+    "/api/bi/profit/forecast"; do
+    echo "    warming $path"
+    curl -s --max-time 900 -o /dev/null "http://127.0.0.1:8000$path" || true
+  done
+  echo "    Caches warm."
+fi
+
 echo "==> Deployed."
 pm2 status

@@ -87,15 +87,34 @@ def sales_summary(
     params: ParamsDep,
     sales_repo: SalesRepoDep,
 ) -> dict[str, Any]:
+    # 5+ aggregate queries per call on the 737k-row database: served
+    # from the activity-keyed two-tier cache so page loads stay fast.
+    # Keyed on 'today' (day of latest activity, MYT): a new day's sales
+    # produce a new key. Skipped entirely under test DI overrides —
+    # each test's fixture repos must not share cached responses.
+    from app.main import app
+    from app.dependencies import get_sales_repo as _provider
+
+    use_cache = not app.dependency_overrides.get(_provider)
+
+    latest = sales_repo.latest_activity(params)
+    import datetime as dt
+
+    today = (latest + _MYT_OFFSET).date() if latest else dt.date.today()
+    key = (str(today), str(params.branch_id))
+
+    if use_cache:
+        from app.routers.analytics import _cache_load
+
+        cached = _cache_load("sales_summary", key)
+        if cached is not None:
+            return cached
+
     counts = sales_repo.data_source_counts(params)
 
     def _day_params(day: Any) -> BIQueryParams:
         return params.model_copy(update={"date_from": day, "date_to": day})
 
-    import datetime as dt
-
-    latest = sales_repo.latest_activity(params)
-    today = (latest + _MYT_OFFSET).date() if latest else dt.date.today()
     yesterday = today - timedelta(days=1)
 
     today_rows = sales_repo.get_daily_product_sales(_day_params(today))
@@ -131,7 +150,7 @@ def sales_summary(
     top_params = params.model_copy(update={"date_to": today})
     top_products = sales_repo.get_summary_top_products(top_params, limit=5)
 
-    return envelope(
+    payload = envelope(
         {
             "today": {"date": str(today), **today_total},
             "yesterday": {"date": str(yesterday), **yesterday_total},
@@ -147,6 +166,11 @@ def sales_summary(
             range_to=str(params.date_to or today),
         ),
     )
+    if use_cache:
+        from app.routers.analytics import _cache_store
+
+        _cache_store("sales_summary", key, payload)
+    return payload
 
 
 @router.get("/trend")

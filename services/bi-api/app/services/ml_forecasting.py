@@ -82,7 +82,7 @@ def _fit_model(series: pd.Series, idx_from: int):
         y.append(float(series.iloc[i]))
     # HistGradientBoosting: fast, native NaN handling, no scaling needed.
     model = HistGradientBoostingRegressor(
-        max_iter=200, max_depth=4, learning_rate=0.08,
+        max_iter=120, max_depth=4, learning_rate=0.10,
         min_samples_leaf=5, random_state=42,
     )
     model.fit(np.asarray(X), np.asarray(y))
@@ -197,12 +197,16 @@ def walk_forward_scores(
         return None
     vals = series.to_numpy(dtype=float)
 
-    # One fold per `horizon`-sized block over the last third of the
-    # series; each folds trains on everything before its cutoff.
+    # Validation budget: at most MAX_VALIDATION_FOLDS folds, spaced
+    # `horizon` days apart ending at the series tail. Fold count is
+    # capped because each fold costs a full model fit + recursive
+    # predict; 4 folds over the most recent ~4 weeks is enough to
+    # choose between ML and the statistical baseline honestly, at a
+    # fraction of the cold-train cost.
+    MAX_VALIDATION_FOLDS = 4
     last_start = n - horizon  # final fold tests the very tail
-    first_start = max(MIN_DAYS_FOR_ML, n - 3 * horizon - (n // 3))
-    cutoffs = list(range(first_start, last_start + 1, horizon))
-    cutoffs = [c for c in cutoffs if c >= MIN_DAYS_FOR_ML]
+    starts = list(range(last_start, MIN_DAYS_FOR_ML - 1, -horizon))
+    cutoffs = sorted(starts[:MAX_VALIDATION_FOLDS])
     if not cutoffs:
         return None
 
