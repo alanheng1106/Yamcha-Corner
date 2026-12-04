@@ -2,13 +2,20 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  BanknoteIcon,
+  CarrotIcon,
   CircleDollarSignIcon,
   HashIcon,
+  HomeIcon,
+  MegaphoneIcon,
+  PackageIcon,
+  PlugZapIcon,
   PlusIcon,
   RefreshCwIcon,
   RepeatIcon,
   TrendingDownIcon,
   TrendingUpIcon,
+  TruckIcon,
   WalletIcon,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -127,6 +134,29 @@ const CATEGORY_COLORS: Record<string, string> = {
   marketing: "#ec4899",
   other: "#71717a",
 };
+
+// One icon per category, shown in badges, the pie legend, and the
+// ingredient supplier rows.
+const CATEGORY_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  rent: HomeIcon,
+  salary: BanknoteIcon,
+  utilities: PlugZapIcon,
+  ingredients: CarrotIcon,
+  marketing: MegaphoneIcon,
+  other: PackageIcon,
+};
+
+function CategoryIcon({ category, className }: { category: string; className?: string }) {
+  const Icon = CATEGORY_ICONS[category] ?? PackageIcon;
+  return <Icon className={className} />;
+}
+
+// "Ingredient purchase from X Sdn Bhd" -> "X Sdn Bhd"
+function supplierFromDescription(description: string | null): string {
+  if (!description) return "Unknown supplier";
+  const match = description.match(/from\s+(.+)$/i);
+  return match ? match[1].trim() : description;
+}
 
 function monthStart(year: number, monthIndex: number): string {
   return [year, String(monthIndex + 1).padStart(2, "0"), "01"].join("-");
@@ -280,13 +310,17 @@ export default function ExpensesPage() {
 
   // ---- filtering, sorting, pagination ----
 
+  // ingredient purchases have their own supplier-categorised section, so
+  // the main table covers operating expenses only
   const filtered = useMemo(() => {
-    return records.filter((r) => {
-      if (categoryFilter !== "all" && r.category !== categoryFilter) return false;
-      if (fromDate && r.expense_date < fromDate) return false;
-      if (toDate && r.expense_date > toDate) return false;
-      return true;
-    });
+    return records
+      .filter((r) => r.category !== "ingredients")
+      .filter((r) => {
+        if (categoryFilter !== "all" && r.category !== categoryFilter) return false;
+        if (fromDate && r.expense_date < fromDate) return false;
+        if (toDate && r.expense_date > toDate) return false;
+        return true;
+      });
   }, [records, categoryFilter, fromDate, toDate]);
 
   const sorted = useMemo(() => {
@@ -319,6 +353,11 @@ export default function ExpensesPage() {
       return true;
     });
 
+    // ingredient purchases live in their own section (supplier breakdown),
+    // so the cards / pie / trend cover operating expenses only
+    const operating = inRange.filter((r) => r.category !== "ingredients");
+    const ingredientRows = inRange.filter((r) => r.category === "ingredients");
+
     // previous calendar month (or the month before the custom range's start)
     const rangeStart = fromDate ?? monthStart(new Date().getFullYear(), new Date().getMonth());
     const prevFrom = addMonthsISO(rangeStart, -1);
@@ -331,16 +370,17 @@ export default function ExpensesPage() {
         const next = addMonthsISO(prevFrom, 1);
         if (r.expense_date >= next) return false;
       }
-      return true;
+      return r.category !== "ingredients";
     });
 
-    const total = inRange.reduce((sum, r) => sum + Number(r.amount), 0);
+    const total = operating.reduce((sum, r) => sum + Number(r.amount), 0);
+    const ingredientTotal = ingredientRows.reduce((sum, r) => sum + Number(r.amount), 0);
     const prevTotal = prevRecords.reduce((sum, r) => sum + Number(r.amount), 0);
     const change =
       prevTotal === 0 ? null : ((total - prevTotal) / prevTotal) * 100;
 
     const byCategory = new Map<string, number>();
-    for (const r of inRange) {
+    for (const r of operating) {
       byCategory.set(r.category, (byCategory.get(r.category) ?? 0) + Number(r.amount));
     }
     const breakdown = [...byCategory.entries()]
@@ -352,9 +392,23 @@ export default function ExpensesPage() {
       .sort((a, b) => b.amount - a.amount);
     const topCategory = breakdown[0] ?? null;
 
+    // ingredient purchases grouped by supplier (description carries the
+    // supplier name: "Ingredient purchase from X Sdn Bhd")
+    const bySupplier = new Map<string, { amount: number; count: number }>();
+    for (const r of ingredientRows) {
+      const supplier = supplierFromDescription(r.description);
+      const entry = bySupplier.get(supplier) ?? { amount: 0, count: 0 };
+      entry.amount += Number(r.amount);
+      entry.count += 1;
+      bySupplier.set(supplier, entry);
+    }
+    const suppliers = [...bySupplier.entries()]
+      .map(([supplier, v]) => ({ supplier, ...v }))
+      .sort((a, b) => b.amount - a.amount);
+
     // daily trend for the selected range (same date filter as the stats)
     const byDay = new Map<string, number>();
-    for (const r of inRange) {
+    for (const r of operating) {
       byDay.set(r.expense_date, (byDay.get(r.expense_date) ?? 0) + Number(r.amount));
     }
     const dailyTrend = [...byDay.entries()]
@@ -363,9 +417,13 @@ export default function ExpensesPage() {
 
     return {
       inRange,
+      operating,
+      ingredientRows,
+      ingredientTotal,
+      suppliers,
       total,
       change,
-      count: inRange.length,
+      count: operating.length,
       topCategory,
       breakdown,
       dailyTrend,
@@ -771,6 +829,7 @@ export default function ExpensesPage() {
                     <TableCell>
                       <span className="inline-flex items-center gap-1.5">
                         <Badge className={CATEGORY_BADGE[r.category] ?? "bg-zinc-100 text-zinc-800"}>
+                          <CategoryIcon category={r.category} className="size-3" />
                           {CATEGORY_LABEL[r.category] ?? r.category}
                         </Badge>
                         {r.recurring_id && (
@@ -817,6 +876,58 @@ export default function ExpensesPage() {
             onPageChange={setPage}
           />
         </div>
+      )}
+
+      {/* Ingredient purchases, separated from operating expenses and
+          grouped by supplier (they are COGS, not operating costs) */}
+      {!loading && stats.ingredientRows.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <CarrotIcon className="size-4 text-orange-500" />
+              Ingredient Purchases
+              <Badge variant="outline" className="ml-1">
+                COGS
+              </Badge>
+            </CardTitle>
+            <CardDescription>
+              {stats.ingredientRows.length} purchases from {stats.suppliers.length} suppliers
+              in the selected range — ingredient cost is counted as COGS in the profit
+              calculation, so it is kept out of the operating expenses above.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {stats.suppliers.map((s) => (
+                <div
+                  key={s.supplier}
+                  className="flex items-center justify-between gap-3 rounded-lg border bg-muted/20 px-3 py-2.5"
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300">
+                      <TruckIcon className="size-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">{s.supplier}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {s.count} purchase{s.count === 1 ? "" : "s"}
+                      </p>
+                    </div>
+                  </div>
+                  <p className="shrink-0 text-sm font-medium tabular-nums text-orange-600 dark:text-orange-400">
+                    {formatRM(s.amount)}
+                  </p>
+                </div>
+              ))}
+            </div>
+            <div className="mt-3 flex items-center justify-end gap-2 border-t pt-3 text-sm">
+              <span className="text-muted-foreground">Total ingredient cost</span>
+              <span className="font-semibold tabular-nums text-orange-600 dark:text-orange-400">
+                {formatRM(stats.ingredientTotal)}
+              </span>
+            </div>
+          </CardContent>
+        </Card>
       )}
 
       {/* Recurring templates (owner only) */}
@@ -886,6 +997,7 @@ export default function ExpensesPage() {
                       <TableRow key={r.id}>
                         <TableCell>
                           <Badge className={CATEGORY_BADGE[r.category] ?? "bg-zinc-100 text-zinc-800"}>
+                            <CategoryIcon category={r.category} className="size-3" />
                             {CATEGORY_LABEL[r.category] ?? r.category}
                           </Badge>
                         </TableCell>
@@ -1089,6 +1201,7 @@ function PieBreakdown({
       {
         label: CATEGORY_LABEL[b.category] ?? b.category,
         color: CATEGORY_COLORS[b.category] ?? "#71717a",
+        icon: CATEGORY_ICONS[b.category] ?? PackageIcon,
       },
     ])
   ) satisfies ChartConfig;
