@@ -15,6 +15,7 @@ create or replace function public.record_waste(
 )
 returns public.food_waste_records
 language plpgsql
+set search_path = public
 as $$
 declare
   v_waste public.food_waste_records;
@@ -61,6 +62,7 @@ create or replace function public.add_stock(
 )
 returns numeric
 language plpgsql
+set search_path = public
 as $$
 begin
   if p_quantity is null or p_quantity <= 0 then
@@ -80,6 +82,7 @@ create or replace function public.remove_stock(
 )
 returns numeric
 language plpgsql
+set search_path = public
 as $$
 begin
   if p_quantity is null or p_quantity <= 0 then
@@ -100,6 +103,7 @@ create or replace function public.adjust_stock(
 )
 returns numeric
 language plpgsql
+set search_path = public
 as $$
 declare
   v_current numeric;
@@ -140,6 +144,7 @@ create or replace function public.create_inventory_row(
 )
 returns uuid
 language plpgsql
+set search_path = public
 as $$
 declare
   v_id uuid;
@@ -166,6 +171,7 @@ create or replace function public.record_sale(
 )
 returns jsonb
 language plpgsql
+set search_path = public
 as $$
 declare
   v_balance numeric;
@@ -222,6 +228,7 @@ $$;
 create or replace function public.trg_recalc_recipe()
 returns trigger
 language plpgsql
+set search_path = public
 as $$
 begin
   perform public.recalc_product_unit_cost(
@@ -241,6 +248,7 @@ for each row execute function public.trg_recalc_recipe();
 create or replace function public.trg_recalc_ingredient_cost()
 returns trigger
 language plpgsql
+set search_path = public
 as $$
 begin
   perform public.recalc_product_unit_cost(pi.product_id)
@@ -257,31 +265,64 @@ on public.ingredients
 for each row execute function public.trg_recalc_ingredient_cost();
 
 -- ============================================================
--- Dev-only: disable RLS and grant access to anon
--- (Team must re-enable RLS with proper policies before launch.)
+-- RLS: enabled on all business tables, authenticated-only access.
+-- (The old dev-only block here disabled RLS and granted anon full
+-- access — the live Security Advisor flagged all 9 tables for it.
+-- See supabase/migrations/20261204000001_enable_rls.sql, which also
+-- revokes the anon grants on the shared project.)
 -- ============================================================
 
-alter table public.regions disable row level security;
-alter table public.branches disable row level security;
-alter table public.suppliers disable row level security;
-alter table public.products disable row level security;
-alter table public.ingredients disable row level security;
-alter table public.product_ingredients disable row level security;
-alter table public.inventory disable row level security;
-alter table public.stock_movements disable row level security;
-alter table public.food_waste_records disable row level security;
+alter table public.regions enable row level security;
+alter table public.branches enable row level security;
+alter table public.suppliers enable row level security;
+alter table public.products enable row level security;
+alter table public.ingredients enable row level security;
+alter table public.product_ingredients enable row level security;
+alter table public.inventory enable row level security;
+alter table public.stock_movements enable row level security;
+alter table public.food_waste_records enable row level security;
 
-grant usage on schema public to anon;
-grant select, insert, update, delete on all tables in schema public to anon;
-grant execute on function public.record_waste(uuid, uuid, numeric, text, date, text) to anon;
-grant execute on function public.add_stock(uuid, uuid, numeric, text) to anon;
-grant execute on function public.remove_stock(uuid, uuid, numeric, text) to anon;
-grant execute on function public.adjust_stock(uuid, uuid, numeric, text) to anon;
-grant execute on function public.create_inventory_row(uuid, uuid, numeric, numeric) to anon;
-grant execute on function public.record_sale(uuid, uuid, integer, text) to anon;
+drop policy if exists "regions: authenticated full access" on public.regions;
+drop policy if exists "branches: authenticated full access" on public.branches;
+drop policy if exists "suppliers: authenticated full access" on public.suppliers;
+drop policy if exists "products: authenticated full access" on public.products;
+drop policy if exists "ingredients: authenticated full access" on public.ingredients;
+drop policy if exists "product_ingredients: authenticated full access" on public.product_ingredients;
+drop policy if exists "inventory: authenticated full access" on public.inventory;
+drop policy if exists "stock_movements: authenticated full access" on public.stock_movements;
+drop policy if exists "food_waste_records: authenticated full access" on public.food_waste_records;
 
--- Same grants for the authenticated role: the dashboard signs in via Supabase
--- Auth, after which all client queries run as authenticated, not anon.
+create policy "regions: authenticated full access"
+  on public.regions for all
+  to authenticated using (true) with check (true);
+create policy "branches: authenticated full access"
+  on public.branches for all
+  to authenticated using (true) with check (true);
+create policy "suppliers: authenticated full access"
+  on public.suppliers for all
+  to authenticated using (true) with check (true);
+create policy "products: authenticated full access"
+  on public.products for all
+  to authenticated using (true) with check (true);
+create policy "ingredients: authenticated full access"
+  on public.ingredients for all
+  to authenticated using (true) with check (true);
+create policy "product_ingredients: authenticated full access"
+  on public.product_ingredients for all
+  to authenticated using (true) with check (true);
+create policy "inventory: authenticated full access"
+  on public.inventory for all
+  to authenticated using (true) with check (true);
+create policy "stock_movements: authenticated full access"
+  on public.stock_movements for all
+  to authenticated using (true) with check (true);
+create policy "food_waste_records: authenticated full access"
+  on public.food_waste_records for all
+  to authenticated using (true) with check (true);
+
+-- The dashboard signs in via Supabase Auth, after which all client queries
+-- run as authenticated, not anon. The RPCs above are security invoker, so
+-- they pass through these policies as the calling user.
 grant usage on schema public to authenticated;
 grant select, insert, update, delete on all tables in schema public to authenticated;
 grant execute on function public.record_waste(uuid, uuid, numeric, text, date, text) to authenticated;

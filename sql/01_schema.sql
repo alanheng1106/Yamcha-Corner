@@ -126,6 +126,7 @@ create or replace function public.apply_stock_change(
 )
 returns numeric
 language plpgsql
+set search_path = public
 as $$
 declare
   v_balance numeric;
@@ -173,3 +174,23 @@ begin
   return v_balance;
 end;
 $$;
+
+-- ============================================================
+-- Indexes for foreign keys (added 2026-12-05 after the Security
+-- Advisor flagged unindexed FKs; the live DB was built from this file,
+-- which previously had no indexes at all)
+-- ============================================================
+
+create index if not exists branches_region_id_idx on public.branches (region_id);
+create index if not exists ingredients_supplier_id_idx on public.ingredients (supplier_id);
+create index if not exists inventory_ingredient_id_idx on public.inventory (ingredient_id);
+create index if not exists inventory_branch_id_idx on public.inventory (branch_id);
+create index if not exists product_ingredients_ingredient_id_idx on public.product_ingredients (ingredient_id);
+create index if not exists stock_movements_ingredient_id_idx on public.stock_movements (ingredient_id);
+create index if not exists stock_movements_branch_id_idx on public.stock_movements (branch_id);
+create index if not exists stock_movements_created_at_idx on public.stock_movements (created_at);
+create index if not exists food_waste_records_branch_id_idx on public.food_waste_records (branch_id);
+create index if not exists food_waste_records_product_id_idx on public.food_waste_records (product_id);
+create index if not exists food_waste_records_ingredient_id_idx on public.food_waste_records (ingredient_id);
+create index if not exists food_waste_records_waste_date_idx on public.food_waste_records (waste_date);
+create index if not exists products_is_active_idx on public.products (is_active);

@@ -117,30 +117,30 @@ DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_policies
                    WHERE tablename = 'supplier_notifications'
-                     AND policyname = 'bi_supplier_notifications_allow_all') THEN
-        EXECUTE 'CREATE POLICY bi_supplier_notifications_allow_all
+                     AND policyname = 'bi_supplier_notifications_authenticated') THEN
+        EXECUTE 'CREATE POLICY bi_supplier_notifications_authenticated
                  ON supplier_notifications FOR ALL
-                 TO public USING (true) WITH CHECK (true)';
+                 TO authenticated USING (true) WITH CHECK (true)';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_policies
                    WHERE tablename = 'expansion_candidates'
-                     AND policyname = 'bi_expansion_candidates_allow_all') THEN
-        EXECUTE 'CREATE POLICY bi_expansion_candidates_allow_all
+                     AND policyname = 'bi_expansion_candidates_authenticated') THEN
+        EXECUTE 'CREATE POLICY bi_expansion_candidates_authenticated
                  ON expansion_candidates FOR ALL
-                 TO public USING (true) WITH CHECK (true)';
+                 TO authenticated USING (true) WITH CHECK (true)';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_policies
                    WHERE tablename = 'competitors'
-                     AND policyname = 'bi_competitors_allow_all') THEN
-        EXECUTE 'CREATE POLICY bi_competitors_allow_all
+                     AND policyname = 'bi_competitors_authenticated') THEN
+        EXECUTE 'CREATE POLICY bi_competitors_authenticated
                  ON competitors FOR ALL
-                 TO public USING (true) WITH CHECK (true)';
+                 TO authenticated USING (true) WITH CHECK (true)';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_policies
                    WHERE tablename = 'forecast_cache'
-                     AND policyname = 'bi_forecast_cache_allow_all') THEN
-        EXECUTE 'CREATE POLICY bi_forecast_cache_allow_all
+                     AND policyname = 'bi_forecast_cache_authenticated') THEN
+        EXECUTE 'CREATE POLICY bi_forecast_cache_authenticated
                  ON forecast_cache FOR ALL
-                 TO public USING (true) WITH CHECK (true)';
+                 TO authenticated USING (true) WITH CHECK (true)';
     END IF;
 END $$;

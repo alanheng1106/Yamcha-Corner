@@ -193,6 +193,7 @@ create index sales_items_product_id_idx on public.sales_items (product_id);
 create function public.set_updated_at()
 returns trigger
 language plpgsql
+set search_path = public
 as $$
 begin
   new.updated_at = now();
@@ -238,13 +239,13 @@ create policy "profiles: read for authenticated"
 create policy "profiles: insert own row"
   on public.profiles for insert
   to authenticated
-  with check (auth.uid() = id);
+  with check ((select auth.uid()) = id);
 
 create policy "profiles: update own row"
   on public.profiles for update
   to authenticated
-  using (auth.uid() = id)
-  with check (auth.uid() = id);
+  using ((select auth.uid()) = id)
+  with check ((select auth.uid()) = id);
 
 -- Business tables: full access for authenticated users.
 create policy "regions: authenticated full access"
