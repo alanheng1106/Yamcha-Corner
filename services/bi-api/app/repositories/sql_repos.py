@@ -58,7 +58,7 @@ class SQLSalesRepository:
     # The views include branch_id so callers can filter without a join.
     _BRANCH_FILTER = "AND (v.branch_id = :branch_id OR :branch_id IS NULL)"
 
-    def get_daily_product_sales(self, params: Any) -> list[DailyProductSalesRow]:
+    def get_daily_product_sales(self, params: Any) -> list[dict[str, Any]]:
         sql = f"""
             SELECT v.day, v.product_id, p.name AS product_name,
                    v.quantity, v.revenue, v.cogs, v.data_source
@@ -68,20 +68,22 @@ class SQLSalesRepository:
             ORDER BY v.day, v.product_id
         """
         rows = self._conn.execute(text(sql), _params_from(params)).mappings().all()
+        # Dicts, not dataclasses: the service layer consumes subscriptable
+        # rows, matching the demo repositories' contract.
         return [
-            DailyProductSalesRow(
-                day=r["day"],
-                product_id=r["product_id"],
-                product_name=r["product_name"],
-                quantity=int(r["quantity"]),
-                revenue=Decimal(r["revenue"]),
-                cogs=Decimal(r["cogs"]),
-                data_source=r["data_source"],
-            )
+            {
+                "day": r["day"],
+                "product_id": r["product_id"],
+                "product_name": r["product_name"],
+                "quantity": int(r["quantity"]),
+                "revenue": Decimal(r["revenue"]),
+                "cogs": Decimal(r["cogs"]),
+                "data_source": r["data_source"],
+            }
             for r in rows
         ]
 
-    def get_hourly_product_sales(self, params: Any) -> list[HourlyProductSalesRow]:
+    def get_hourly_product_sales(self, params: Any) -> list[dict[str, Any]]:
         sql = f"""
             SELECT v.day, v.hour, v.product_id, p.name AS product_name,
                    v.quantity, v.revenue
@@ -92,14 +94,14 @@ class SQLSalesRepository:
         """
         rows = self._conn.execute(text(sql), _params_from(params)).mappings().all()
         return [
-            HourlyProductSalesRow(
-                day=r["day"],
-                hour=int(r["hour"]),
-                product_id=r["product_id"],
-                product_name=r["product_name"],
-                quantity=int(r["quantity"]),
-                revenue=Decimal(r["revenue"]),
-            )
+            {
+                "day": r["day"],
+                "hour": int(r["hour"]),
+                "product_id": r["product_id"],
+                "product_name": r["product_name"],
+                "quantity": int(r["quantity"]),
+                "revenue": Decimal(r["revenue"]),
+            }
             for r in rows
         ]
 
