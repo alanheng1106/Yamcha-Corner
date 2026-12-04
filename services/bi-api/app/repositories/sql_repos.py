@@ -131,9 +131,9 @@ class SQLSalesRepository:
             SELECT data_source, COUNT(*) AS n
             FROM sales_transactions
             WHERE (branch_id = :branch_id OR :branch_id IS NULL)
-              AND (transaction_time >= (:date_from::date)::timestamptz
+              AND (transaction_time >= CAST(CAST(:date_from AS date) AS timestamptz)
                    OR :date_from IS NULL)
-              AND (transaction_time < ((:date_to::date + 1))::timestamptz
+              AND (transaction_time < CAST(CAST(:date_to AS date) + 1 AS timestamptz)
                    OR :date_to IS NULL)
             GROUP BY data_source
         """
@@ -205,7 +205,7 @@ class SQLSalesRepository:
             SELECT MAX(GREATEST(transaction_time, created_at)) AS latest
             FROM sales_transactions
             WHERE (branch_id = :branch_id OR :branch_id IS NULL)
-              AND (transaction_time >= (:date_from::date)::timestamptz
+              AND (transaction_time >= CAST(CAST(:date_from AS date) AS timestamptz)
                    OR :date_from IS NULL)
         """
         return self._conn.execute(text(sql), _params_from(params)).scalar()

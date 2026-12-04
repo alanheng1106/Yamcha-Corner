@@ -28,9 +28,9 @@ class SQLStockoutRepository:
             LEFT JOIN ingredients i ON i.id = se.ingredient_id
             WHERE (se.branch_id = :branch_id OR :branch_id IS NULL)
               AND (se.product_id = :product_id OR :product_id IS NULL)
-              AND (se.occurred_at >= (:date_from::date)::timestamptz
+              AND (se.occurred_at >= CAST(CAST(:date_from AS date) AS timestamptz)
                    OR :date_from IS NULL)
-              AND (se.occurred_at < ((:date_to::date + 1))::timestamptz
+              AND (se.occurred_at < CAST(CAST(:date_to AS date) + 1 AS timestamptz)
                    OR :date_to IS NULL)
               {src}
             ORDER BY se.occurred_at DESC
