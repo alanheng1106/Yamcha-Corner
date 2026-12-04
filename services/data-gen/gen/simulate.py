@@ -14,7 +14,7 @@ from datetime import date, datetime, timedelta
 
 import numpy as np
 
-from gen.config import MENU, TZ
+from gen.config import MENU, PRECOOKED, TZ
 from gen.demand import day_demand, hourly_distribution
 from gen.master import MasterData, RECIPES, compute_unit_cost
 
@@ -115,6 +115,7 @@ class DaySimulator:
             self._simulate_branch_day(res, d, day_index, branch_id, branch_name, share, forced_today)
 
         self._maybe_waste(res, d)
+        self._precooked_waste(res, d)
         if d.day == 1:
             self._monthly_expenses(res, d)
         self.resupply(res, d)
@@ -364,6 +365,59 @@ class DaySimulator:
                     "data_source": "simulated",
                 })
                 break  # one waste row per ingredient per day (branch #1)
+
+    def _precooked_waste(self, res: DayResult, d: date) -> None:
+        """Waste for batch-cooked dishes: unsold portions at closing time.
+
+        These dishes (nasi kandar sides, nasi lemak trays) are cooked before
+        the rush; anything unsold is binned as whole portions, so the record
+        carries product_id and an integer quantity. Sell-out varies with the
+        day's demand; slow days leave more leftovers.
+        """
+        rng = self.rng
+        dow = d.weekday()  # Mon=0 .. Sun=6
+        # weekend demand is higher -> better sell-out, less leftover
+        weekend_factor = 0.94 if dow >= 5 else 1.0
+        slow_day = rng.random() < 0.12  # occasional slow day, big leftover
+        branch_id = list(self.md.branches.values())[0]
+
+        for p_name, (batch, sell_out) in PRECOOKED.items():
+            if p_name not in self.md.products:
+                continue
+            p = self.md.products[p_name]
+            # how many portions of the batch actually sold today
+            sold = 0
+            for item in res.sales_items:
+                if item["product_id"] == p["id"]:
+                    sold += item["quantity"]
+            leftover = batch - min(sold, batch)
+            # sell-out randomness: even unsold-by-count batches partially move
+            leftover += round((batch * (1 - sell_out)) * rng.uniform(0.4, 1.6) * weekend_factor)
+            if slow_day:
+                leftover = round(leftover * 1.6)
+            leftover = int(max(leftover, 0))
+            if leftover < 1:
+                continue
+            # cost the wasted portions by their recipe ingredient cost
+            unit_cost = compute_unit_cost(p_name, self.md)
+            # deplete the ingredients actually thrown away
+            for ing_name, qty in RECIPES[p_name]:
+                if qty <= 0:
+                    continue
+                ing_id = self.md.ingredients[ing_name]["id"]
+                self.state.consume(branch_id, ing_id, qty * leftover / len(self.md.branches) or 0)
+            res.waste_rows.append({
+                "id": uuid.uuid4(),
+                "branch_id": branch_id,
+                "product_id": p["id"],
+                "ingredient_id": None,
+                "waste_date": d,
+                "quantity": float(leftover),
+                "unit": "portion",
+                "estimated_cost": round(leftover * unit_cost, 2),
+                "reason": "overproduction",
+                "data_source": "simulated",
+            })
 
     def _estimate_consumption(self, res: DayResult, ing_name: str) -> float:
         total = 0.0

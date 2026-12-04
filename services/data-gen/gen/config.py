@@ -39,6 +39,18 @@ MENU = [
     ("Chapati", "Breakfast", 2.50, [(6, 10)]),
 ]
 
+# Products that are cooked in a daily BATCH before the rush (nasi kandar
+# sides, nasi lemak trays, fried chicken) — unsold portions are thrown away,
+# so waste is recorded per product portion (integer). Order-to-cook items
+# (maggi goreng, roti canai, drinks) waste raw ingredients instead.
+PRECOOKED = {
+    # product name: (batch_size portions, sell-out share 0-1)
+    # waste = batch x (1 - sell_out) roughly; sell_out varies daily.
+    "Nasi Kandar Plate": (40, 0.90),
+    "Nasi Lemak": (60, 0.88),
+    "Ayam Goreng": (50, 0.86),
+}
+
 INGREDIENTS = [
     # (name, unit, cost RM/unit, shelf_life_days, waste_share)
     # waste_share = share of daily consumption that becomes waste (higher = more wasteful)
