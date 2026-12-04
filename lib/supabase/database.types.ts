@@ -381,6 +381,13 @@ export interface Database {
             referencedColumns: ['id']
           },
           {
+            foreignKeyName: 'food_waste_records_product_id_fkey'
+            columns: ['product_id']
+            isOneToOne: false
+            referencedRelation: 'products'
+            referencedColumns: ['id']
+          },
+          {
             foreignKeyName: 'food_waste_records_branch_id_fkey'
             columns: ['branch_id']
             isOneToOne: false

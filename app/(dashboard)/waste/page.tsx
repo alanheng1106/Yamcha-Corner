@@ -37,6 +37,7 @@ import { toast } from "sonner";
 type WasteRecord = {
   id: string;
   ingredient_id: string | null;
+  product_id: string | null;
   waste_date: string;
   quantity: number;
   unit: string;
@@ -45,6 +46,12 @@ type WasteRecord = {
   data_source: string;
   created_at: string;
   ingredient: { name: string; unit: string } | null;
+  product: { name: string } | null;
+};
+
+type Product = {
+  id: string;
+  name: string;
 };
 
 type ReasonOption = { value: WasteReason; label: string };
@@ -104,6 +111,7 @@ const rm = (v: number) =>
 export default function WastePage() {
   const [records, setRecords] = useState<WasteRecord[]>([]);
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -125,23 +133,29 @@ export default function WastePage() {
   const fetchData = useCallback(async () => {
     setError(null);
     const client = createClient();
-    const [{ data: recData, error: recError }, { data: ingData, error: ingError }] =
-      await Promise.all([
-        client
-          .from("food_waste_records")
-          .select(
-            "id, ingredient_id, waste_date, quantity, unit, estimated_cost, reason, data_source, created_at, ingredient:ingredients(name, unit)"
-          )
-          .order("waste_date", { ascending: false })
-          .order("created_at", { ascending: false })
-          .limit(200),
-        client.from("ingredients").select("*").order("name"),
-      ]);
+    const [
+      { data: recData, error: recError },
+      { data: ingData, error: ingError },
+      { data: prodData, error: prodError },
+    ] = await Promise.all([
+      client
+        .from("food_waste_records")
+        .select(
+          "id, ingredient_id, product_id, waste_date, quantity, unit, estimated_cost, reason, data_source, created_at, ingredient:ingredients(name, unit), product:products(name)"
+        )
+        .order("waste_date", { ascending: false })
+        .order("created_at", { ascending: false })
+        .limit(200),
+      client.from("ingredients").select("*").order("name"),
+      client.from("products").select("id, name").order("name"),
+    ]);
 
     if (recError) setError(recError.message);
     else setRecords(recData ?? []);
     if (ingError) toast.error("Could not load ingredients", { description: ingError.message });
     else setIngredients(ingData ?? []);
+    if (prodError) toast.error("Could not load products", { description: prodError.message });
+    else setProducts(prodData ?? []);
     setLoading(false);
   }, []);
 
@@ -253,6 +267,7 @@ export default function WastePage() {
             id: string;
             branch_id: string;
             ingredient_id: string | null;
+            product_id: string | null;
             waste_date: string;
             quantity: number;
             unit: string;
@@ -262,6 +277,7 @@ export default function WastePage() {
             created_at: string;
           };
           const ingredient = ingredients.find((i) => i.id === row.ingredient_id) ?? null;
+          const product = products.find((p) => p.id === row.product_id) ?? null;
           setRecords((prev) =>
             prev.some((r) => r.id === row.id)
               ? prev
@@ -269,6 +285,7 @@ export default function WastePage() {
                   {
                     ...row,
                     ingredient: ingredient ? { name: ingredient.name, unit: ingredient.unit } : null,
+                    product: product ? { name: product.name } : null,
                   },
                   ...prev,
                 ]
@@ -279,14 +296,14 @@ export default function WastePage() {
     return () => {
       client.removeChannel(channel);
     };
-  }, [ingredients]);
+  }, [ingredients, products]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return records.filter((r) => {
       if (reasonFilter !== "all" && r.reason !== reasonFilter) return false;
       if (!q) return true;
-      const name = r.ingredient?.name ?? "";
+      const name = r.ingredient?.name ?? r.product?.name ?? "";
       return name.toLowerCase().includes(q);
     });
   }, [records, search, reasonFilter]);
@@ -294,7 +311,7 @@ export default function WastePage() {
   const sorted = useMemo(() => {
     const withName = filtered.map((r) => ({
       ...r,
-      ingredient_name: r.ingredient?.name ?? "Unknown",
+      ingredient_name: r.ingredient?.name ?? r.product?.name ?? "Unknown",
     }));
     if (!sortColumn) return withName;
     return sortRows(withName, sortColumn, sortDirection);
@@ -346,7 +363,7 @@ export default function WastePage() {
   const byIngredient = useMemo(() => {
     const map = new Map<string, { cost: number; qty: number; unit: string }>();
     for (const r of filtered) {
-      const key = r.ingredient?.name ?? "Unknown";
+      const key = r.ingredient?.name ?? r.product?.name ?? "Unknown";
       const cur = map.get(key) ?? { cost: 0, qty: 0, unit: r.unit };
       cur.cost += Number(r.estimated_cost);
       cur.qty += Number(r.quantity);
@@ -648,7 +665,7 @@ export default function WastePage() {
               <TableHeader>
                 <TableRow>
                   <SortableTableHead column="waste_date" label="Date" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} />
-                  <SortableTableHead column="ingredient_name" label="Ingredient" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} />
+                  <SortableTableHead column="ingredient_name" label="Item" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} />
                   <SortableTableHead column="quantity" label="Quantity" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} align="right" />
                   <SortableTableHead column="reason" label="Reason" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} />
                   <SortableTableHead column="estimated_cost" label="RM Value" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} align="right" />
@@ -659,7 +676,14 @@ export default function WastePage() {
                 {paged.map((r) => (
                   <TableRow key={r.id}>
                     <TableCell className="whitespace-nowrap">{r.waste_date}</TableCell>
-                    <TableCell className="font-medium">{r.ingredient?.name ?? "Unknown"}</TableCell>
+                    <TableCell className="font-medium">
+                      <span className="inline-flex items-center gap-1.5">
+                        {r.ingredient?.name ?? r.product?.name ?? "Unknown"}
+                        {r.product && (
+                          <Badge variant="outline" className="text-xs font-normal">dish</Badge>
+                        )}
+                      </span>
+                    </TableCell>
                     <TableCell className="text-right tabular-nums">
                       {formatQty(Number(r.quantity), r.unit)} {r.unit}
                     </TableCell>
