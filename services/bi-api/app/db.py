@@ -9,21 +9,33 @@ from collections.abc import Iterator
 
 from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine
-from sqlalchemy.pool import NullPool
+from sqlalchemy.pool import QueuePool
 
 from app.config import get_settings
 
 _engine: Engine | None = None
 
+# Supabase's session pooler caps concurrent clients at 15 (EMAXCONNSESSION)
+# and that budget is shared with the Next app and dev machines. A shared
+# connection pool with a hard ceiling keeps the bi-api inside a small,
+# predictable slice of it: connections are REUSED across requests instead
+# of opened fresh per request, and overflow requests queue briefly in the
+# app rather than hammering the pooler into rejecting everyone.
+_POOL_SIZE = 4
+_MAX_OVERFLOW = 2
+
 
 def get_engine() -> Engine:
-    """Lazily create the engine (NullPool: serverless-friendly, short-lived
-    connections through the Supabase pooler)."""
+    """Lazily create the engine (small shared pool, pre-ping for pooler
+    connection drops)."""
     global _engine
     if _engine is None:
         _engine = create_engine(
             get_settings().database_url,
-            poolclass=NullPool,
+            poolclass=QueuePool,
+            pool_size=_POOL_SIZE,
+            max_overflow=_MAX_OVERFLOW,
+            pool_pre_ping=True,
             connect_args={"options": "-c timezone=UTC"},
         )
     return _engine
