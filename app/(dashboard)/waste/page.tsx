@@ -49,6 +49,22 @@ type WasteRecord = {
 
 type ReasonOption = { value: WasteReason; label: string };
 
+// Units that count whole items (pc/pack/tin/tray/...): quantities are
+// integers. Divisible units (kg/g/L/ml) may carry decimals.
+const PIECE_UNITS = new Set(["pc", "pack", "can", "tin", "box", "bottle", "sack", "tray", "bag"]);
+
+function isPieceUnit(unit: string | null | undefined): boolean {
+  return !!unit && PIECE_UNITS.has(unit.trim().toLowerCase());
+}
+
+// Format a quantity for display: whole number for piece units, 2dp for
+// weight/volume units, trimming trailing zeros.
+function formatQty(qty: number, unit: string | null | undefined): string {
+  if (isPieceUnit(unit)) return String(Math.round(qty));
+  const rounded = Math.round(qty * 100) / 100;
+  return rounded.toFixed(2).replace(/\.?0+$/, "");
+}
+
 const REASONS: ReasonOption[] = [
   { value: "overproduction", label: "Overproduction" },
   { value: "expired", label: "Expired" },
@@ -184,8 +200,16 @@ export default function WastePage() {
     if (autoLogTimer.current) clearTimeout(autoLogTimer.current);
 
     const qty = Number(quantity);
+    const pieceInvalid =
+      isPieceUnit(selectedIngredient?.unit) && !Number.isInteger(qty);
     const ready =
-      ingredientId && quantity && !Number.isNaN(qty) && qty > 0 && wasteDate && !saving;
+      ingredientId &&
+      quantity &&
+      !Number.isNaN(qty) &&
+      qty > 0 &&
+      !pieceInvalid &&
+      wasteDate &&
+      !saving;
     if (!ready) return;
 
     autoLogTimer.current = setTimeout(async () => {
@@ -332,7 +356,7 @@ export default function WastePage() {
       .map(([label, { cost, qty, unit }]) => ({
         label,
         value: cost,
-        sub: `${qty.toFixed(2)} ${unit}`,
+        sub: `${formatQty(qty, unit)} ${unit}`,
       }))
       .sort((a, b) => b.value - a.value)
       .slice(0, 10);
@@ -358,14 +382,24 @@ export default function WastePage() {
       .sort((a, b) => b.value - a.value);
   }, [filtered]);
 
+  // Shared validation: positive number, and whole items for piece units.
+  function validateQty(qty: number): string | null {
+    if (!quantity || Number.isNaN(qty) || qty <= 0)
+      return "Quantity must be a number greater than 0.";
+    if (isPieceUnit(selectedIngredient?.unit) && !Number.isInteger(qty))
+      return `${selectedIngredient?.name} is counted per piece (${selectedIngredient?.unit}) — enter a whole number.`;
+    return null;
+  }
+
   async function handleLog() {
     const qty = Number(quantity);
     if (!ingredientId) {
       toast.error("Please choose an ingredient.");
       return;
     }
-    if (!quantity || Number.isNaN(qty) || qty <= 0) {
-      toast.error("Quantity must be a number greater than 0.");
+    const validationError = validateQty(qty);
+    if (validationError) {
+      toast.error(validationError);
       return;
     }
     if (!wasteDate) {
@@ -439,13 +473,16 @@ export default function WastePage() {
             </Select>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="waste-qty">Quantity ({selectedIngredient?.unit ?? "unit"})</Label>
+            <Label htmlFor="waste-qty">
+              Quantity ({selectedIngredient?.unit ?? "unit"})
+              {isPieceUnit(selectedIngredient?.unit) ? " — whole number" : ""}
+            </Label>
             <Input
               id="waste-qty"
               type="number"
               min="0"
-              step="0.01"
-              placeholder="e.g. 0.5"
+              step={isPieceUnit(selectedIngredient?.unit) ? "1" : "0.01"}
+              placeholder={isPieceUnit(selectedIngredient?.unit) ? "e.g. 2" : "e.g. 0.5"}
               value={quantity}
               onChange={(e) => setQuantity(e.target.value)}
             />
@@ -624,7 +661,7 @@ export default function WastePage() {
                     <TableCell className="whitespace-nowrap">{r.waste_date}</TableCell>
                     <TableCell className="font-medium">{r.ingredient?.name ?? "Unknown"}</TableCell>
                     <TableCell className="text-right tabular-nums">
-                      {Number(r.quantity).toFixed(2)} {r.unit}
+                      {formatQty(Number(r.quantity), r.unit)} {r.unit}
                     </TableCell>
                     <TableCell>
                       <Badge className={REASON_BADGE[r.reason] ?? "bg-zinc-100 text-zinc-800"}>

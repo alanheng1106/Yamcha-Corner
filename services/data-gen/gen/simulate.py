@@ -20,6 +20,14 @@ from gen.master import MasterData, RECIPES, compute_unit_cost
 
 MIDNIGHT_MORNING = {0, 1}  # late-night sales past midnight belong to the previous business day
 
+# Units that count whole items: quantities must be integers. Everything
+# else (kg/g/L/ml) is divisible and may carry decimals.
+PIECE_UNITS = {"pc", "pack", "can", "tin", "box", "bottle", "sack", "tray", "bag"}
+
+
+def _is_piece_unit(unit: str) -> bool:
+    return unit.strip().lower() in PIECE_UNITS
+
 
 @dataclass
 class DayResult:
@@ -329,7 +337,12 @@ class DaySimulator:
             if slow_day:
                 base_waste *= 1.8
             base_waste *= rng.uniform(0.6, 1.4)
-            qty = round(base_waste, 3)
+            # piece-based units (pc/pack/can/...) count whole items only;
+            # weight/volume units (kg/L/g/ml) may have decimals
+            if _is_piece_unit(info["unit"]):
+                qty = float(max(int(round(base_waste)), 1))
+            else:
+                qty = round(base_waste, 3)
             if qty < 0.05:
                 continue
             reason = self._waste_reason(rng)
