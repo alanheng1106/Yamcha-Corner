@@ -15,7 +15,6 @@ import {
 import { PageHeader } from '@/components/page-header'
 import { EmptyState } from '@/components/empty-state'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
@@ -27,7 +26,7 @@ import {
 } from '@/components/ui/table'
 import { HourlyBarChart } from '@/components/bi/hourly-bar-chart'
 import { AreaChart } from '@/components/bi/area-chart'
-import { fetchBi, isSimulated } from '@/lib/bi'
+import { fetchBi } from '@/lib/bi'
 
 export const metadata = { title: 'Analytics | Yamcha Corner' }
 
@@ -159,24 +158,8 @@ async function AnalyticsContent() {
     )
   }
 
-  const anySimulated =
-    isSimulated(sales.meta) ||
-    isSimulated(forecast.meta) ||
-    isSimulated(peak.meta) ||
-    isSimulated(profit.meta)
-
   return (
     <div className="space-y-6">
-      {anySimulated && (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/40 px-4 py-2.5">
-          <Badge variant="secondary">Simulated data</Badge>
-          <p className="text-xs text-muted-foreground">
-            Some or all figures come from the built-in demo dataset — record real
-            sales to replace them.
-          </p>
-        </div>
-      )}
-
       <KpiRow
         sales={sales.data}
         profit={profit.data}
@@ -370,11 +353,6 @@ function ForecastSection({ forecast }: { forecast: ForecastData | null }) {
                   <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">
                     {p.insight}
                   </p>
-                  {p.simulated_history && (
-                    <Badge variant="secondary" className="mt-2">
-                      simulated history
-                    </Badge>
-                  )}
                 </div>
               )
             })}

@@ -13,7 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { AreaChart } from '@/components/bi/area-chart'
-import { fetchBi, isSimulated } from '@/lib/bi'
+import { fetchBi } from '@/lib/bi'
 
 export const metadata = { title: 'AI Forecast | Yamcha Corner' }
 
@@ -111,16 +111,6 @@ async function ForecastContent() {
 
   return (
     <div className="space-y-6">
-      {isSimulated(forecast.meta) && (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/40 px-4 py-2.5">
-          <Badge variant="secondary">Simulated data</Badge>
-          <p className="text-xs text-muted-foreground">
-            Forecast is based on the built-in demo dataset — record real sales to
-            replace it.
-          </p>
-        </div>
-      )}
-
       {products.map((p) => {
         const trend =
           TREND_META[p.trend as keyof typeof TREND_META] ?? TREND_META.stable
@@ -131,9 +121,6 @@ async function ForecastContent() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <CardTitle className="text-lg">{p.product_name}</CardTitle>
                 <div className="flex items-center gap-2">
-                  {p.simulated_history && (
-                    <Badge variant="secondary">simulated history</Badge>
-                  )}
                   <span
                     className={`flex items-center gap-1 text-sm font-medium ${trend.className}`}
                   >
