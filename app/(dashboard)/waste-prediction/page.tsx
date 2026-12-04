@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { SproutIcon, TrendingUpIcon, TrendingDownIcon, MinusIcon, CalendarClockIcon, WalletIcon } from "lucide-react";
+import { SproutIcon, TrendingUpIcon, TrendingDownIcon, MinusIcon } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -252,23 +252,46 @@ export default function WastePredictionPage() {
 
   const fetchData = useCallback(async () => {
     setError(null);
+    // Tomorrow in MY time decides which weekday we predict; fetch only the
+    // days the page actually reads: the 8 same-weekday dates (prediction +
+    // history table) and the last 30 days (trend chart).
+    const { dateISO } = tomorrowMY();
+    const target = new Date(dateISO + "T00:00:00Z");
+    const dates = weekdayDates(target);
+    const oldest = dates[dates.length - 1];
+    const windowStart = new Date(Date.now() - 30 * 86400_000)
+      .toISOString()
+      .slice(0, 10);
+    const fromDate = oldest < windowStart ? oldest : windowStart;
+
+    // supabase-js caps each request at 1000 rows; page through with range()
+    // so the whole window (not just the newest ~2 weeks) is loaded.
     const client = createClient();
+    const PAGE = 1000;
+    const fetched: WasteRecord[] = [];
+    for (let offset = 0; offset < 20000; offset += PAGE) {
+      const { data: page, error: pageError } = await client
+        .from("food_waste_records")
+        .select("waste_date, quantity, estimated_cost, ingredient_id, product_id")
+        .gte("waste_date", fromDate)
+        .order("waste_date", { ascending: false })
+        .range(offset, offset + PAGE - 1);
+      if (pageError) {
+        setError(pageError.message);
+        break;
+      }
+      fetched.push(...(page ?? []));
+      if (!page || page.length < PAGE) break;
+    }
+    setRecords(fetched);
+
     const [
-      { data: recData, error: recError },
       { data: ingData, error: ingError },
       { data: prodData, error: prodError },
     ] = await Promise.all([
-      client
-        .from("food_waste_records")
-        .select("waste_date, quantity, estimated_cost, ingredient_id, product_id")
-        .order("waste_date", { ascending: false })
-        .limit(5000),
       client.from("ingredients").select("id, name, unit, cost_per_unit").order("name"),
       client.from("products").select("id, name, selling_price").order("name"),
     ]);
-
-    if (recError) setError(recError.message);
-    else setRecords(recData ?? []);
     if (ingError) toast.error("Could not load ingredients", { description: ingError.message });
     else setIngredients(ingData ?? []);
     if (prodError) toast.error("Could not load products", { description: prodError.message });
@@ -350,6 +373,15 @@ export default function WastePredictionPage() {
     });
   }, [records, withData, tomorrow]);
 
+  // The 8 same-weekday dates, oldest first, as short labels (11-14).
+  const historyDateLabels = useMemo(() => {
+    if (!tomorrow) return [];
+    return weekdayDates(new Date(tomorrow.dateISO + "T00:00:00Z"))
+      .slice()
+      .reverse()
+      .map((d) => d.slice(5));
+  }, [tomorrow]);
+
   const trendTotal = trendPoints.reduce((s, p) => s + p.value, 0);
 
   return (
@@ -383,35 +415,33 @@ export default function WastePredictionPage() {
         />
       ) : (
         <>
-          {/* KPI row */}
+          {/* KPI row: clean stat cards, consistent number size and color */}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Card>
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardHeader className="pb-1">
                 <CardTitle className="text-sm font-medium text-muted-foreground">
                   Predicted waste (tomorrow)
                 </CardTitle>
-                <CalendarClockIcon className="size-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <p className="text-3xl font-semibold tabular-nums text-red-600">
+                <p className="text-2xl font-semibold tabular-nums">
                   {withData.length > 0 ? rm(totalPredictedRM) : "—"}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {withData.length > 0
-                    ? `${WEEKDAYS[tomorrow?.weekday ?? 0]} same-weekday average · ${withData.filter((p) => p.kind === "product").length} dishes + ${withData.filter((p) => p.kind === "ingredient").length} ingredients`
+                    ? `${WEEKDAYS[tomorrow?.weekday ?? 0]} average · ${withData.filter((p) => p.kind === "product").length} dishes + ${withData.filter((p) => p.kind === "ingredient").length} ingredients`
                     : "Needs ≥ 4 weeks of history"}
                 </p>
               </CardContent>
             </Card>
             <Card>
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardHeader className="pb-1">
                 <CardTitle className="text-sm font-medium text-muted-foreground">
                   Biggest risk
                 </CardTitle>
-                <WalletIcon className="size-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <p className="text-3xl font-semibold tabular-nums">
+                <p className="truncate text-2xl font-semibold">
                   {topRisk ? topRisk.name : "—"}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
@@ -422,36 +452,38 @@ export default function WastePredictionPage() {
               </CardContent>
             </Card>
             <Card>
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardHeader className="pb-1">
                 <CardTitle className="text-sm font-medium text-muted-foreground">
-                  30-day waste
+                  30-day waste (actual)
                 </CardTitle>
-                <TrendingDownIcon className="size-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <p className="text-3xl font-semibold tabular-nums">{rm(trendTotal)}</p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Actual recorded waste, last 30 days
-                </p>
+                <p className="text-2xl font-semibold tabular-nums">{rm(trendTotal)}</p>
+                <p className="mt-1 text-xs text-muted-foreground">Recorded in the last 30 days</p>
               </CardContent>
             </Card>
             <Card>
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardHeader className="pb-1">
                 <CardTitle className="text-sm font-medium text-muted-foreground">
-                  Rising vs falling
+                  Trending vs last week
                 </CardTitle>
-                <TrendingUpIcon className="size-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <p className="text-3xl font-semibold tabular-nums">
-                  {withData.filter((p) => p.trend === "up").length} /{" "}
+                <div className="flex items-baseline gap-4 text-2xl font-semibold tabular-nums">
+                  <span className="text-red-600 dark:text-red-400">
+                    {withData.filter((p) => p.trend === "up").length}
+                    <span className="ml-1 text-xs font-normal text-muted-foreground">up</span>
+                  </span>
                   <span className="text-green-600 dark:text-green-400">
                     {withData.filter((p) => p.trend === "down").length}
+                    <span className="ml-1 text-xs font-normal text-muted-foreground">down</span>
                   </span>
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  ingredients trending up / down vs last week
-                </p>
+                  <span>
+                    {withData.filter((p) => p.trend === "flat").length}
+                    <span className="ml-1 text-xs font-normal text-muted-foreground">steady</span>
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">Items vs the same weekday last week</p>
               </CardContent>
             </Card>
           </div>
@@ -500,19 +532,19 @@ export default function WastePredictionPage() {
                   <CardHeader>
                     <CardTitle>Same-weekday history — top 6</CardTitle>
                     <CardDescription>
-                      What this weekday actually cost in each of the past {MAX_WEEKS} weeks
-                      (oldest to newest). The prediction averages these.
+                      The past {MAX_WEEKS} {WEEKDAYS[tomorrow?.weekday ?? 0]}s. The predicted
+                      value is the average of these.
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
-                    <div className="overflow-hidden rounded-md border">
+                    <div className="overflow-x-auto rounded-md border">
                       <Table>
                         <TableHeader>
                           <TableRow>
-                            <TableHead>Item</TableHead>
-                            {Array.from({ length: MAX_WEEKS }, (_, i) => (
-                              <TableHead key={i} className="text-right">
-                                W-{MAX_WEEKS - i}
+                            <TableHead className="min-w-44">Item</TableHead>
+                            {historyDateLabels.map((d) => (
+                              <TableHead key={d} className="text-right">
+                                {d}
                               </TableHead>
                             ))}
                             <TableHead className="text-right">Predicted</TableHead>
@@ -555,21 +587,19 @@ export default function WastePredictionPage() {
                   <CardTitle>Predictions — dishes &amp; ingredients</CardTitle>
                   <CardDescription>
                     Dishes are batch-cooked daily (unsold portions); ingredients are
-                    order-to-cook items. Same-weekday average vs last week, with a prep
-                    suggestion.
+                    order-to-cook items.
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-2">
-                  <div className="overflow-hidden rounded-md border">
+                  <div className="overflow-x-auto rounded-md border">
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead>Item</TableHead>
+                          <TableHead className="min-w-48">Item</TableHead>
                           <TableHead className="text-right">Predicted Qty</TableHead>
-                          <TableHead className="text-right">Last Week Actual</TableHead>
-                          <TableHead>Trend</TableHead>
+                          <TableHead className="text-right">Last Week</TableHead>
                           <TableHead className="text-right">Expected RM</TableHead>
-                          <TableHead>Suggestion</TableHead>
+                          <TableHead className="min-w-64">Suggestion</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -579,7 +609,7 @@ export default function WastePredictionPage() {
                           return (
                             <TableRow key={p.key}>
                               <TableCell className="font-medium">
-                                <div className="flex items-center gap-2">
+                                <div className="flex flex-wrap items-center gap-1.5">
                                   {p.name}
                                   <Badge
                                     variant={p.kind === "product" ? "default" : "outline"}
@@ -587,9 +617,12 @@ export default function WastePredictionPage() {
                                   >
                                     {p.kind === "product" ? "dish" : "ingredient"}
                                   </Badge>
-                                  <Badge variant="outline" className="text-xs font-normal">
-                                    {p.weeksUsed}w
-                                  </Badge>
+                                  <span
+                                    className={`inline-flex items-center gap-1 text-xs font-medium ${trend.className}`}
+                                    title={`${trend.label} vs last week · ${p.weeksUsed} weeks of history`}
+                                  >
+                                    <TrendIcon className="size-3.5" />
+                                  </span>
                                 </div>
                               </TableCell>
                               <TableCell className="text-right tabular-nums">
@@ -602,18 +635,10 @@ export default function WastePredictionPage() {
                                   ? `${formatQty(p.lastWeekActual, p.unit)} ${p.unit}`
                                   : "—"}
                               </TableCell>
-                              <TableCell>
-                                <span
-                                  className={`inline-flex items-center gap-1 text-xs font-medium ${trend.className}`}
-                                >
-                                  <TrendIcon className="size-3.5" />
-                                  {trend.label}
-                                </span>
-                              </TableCell>
                               <TableCell className="text-right font-medium tabular-nums text-red-600">
                                 {rm(p.predictedRM ?? 0)}
                               </TableCell>
-                              <TableCell className="max-w-[320px] text-sm text-muted-foreground">
+                              <TableCell className="text-sm text-muted-foreground">
                                 {p.suggestion}
                               </TableCell>
                             </TableRow>
