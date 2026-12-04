@@ -22,12 +22,14 @@ from __future__ import annotations
 
 import json
 import threading
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Annotated
 
 from fastapi import APIRouter, Depends, Query
 
-from app.dependencies import get_expenses_repo
+from app.config import get_settings
+from app.dependencies import get_demo_sales_repo, get_expenses_repo
 from app.repositories.interfaces import ExpensesRepository
 from app.routers.sales import ParamsDep, SalesRepoDep
 from app.schemas.responses import build_meta, envelope
@@ -96,38 +98,78 @@ def _key_str(key: tuple[Any, ...]) -> str:
                     for k in key)
 
 
+@contextmanager
+def _repo():
+    """Short-lived sales repository that RELEASES its pooled connection
+    before any slow compute, so ML training never holds a connection
+    hostage (the original cause of the QueuePool-timeout 500 cascade).
+
+    Test isolation: when dependency_overrides has swapped the repo
+    provider (as the API tests do), we honor the override instead of
+    building a real SQL repo."""
+    override = _sales_repo_override()
+    if override is not None:
+        yield override
+        return
+    if get_settings().demo_mode:
+        yield get_demo_sales_repo()
+        return
+    from app.db import get_engine
+    from app.repositories.sql_repos import SQLSalesRepository
+
+    with get_engine().connect() as conn:
+        yield SQLSalesRepository(conn)
+
+
+def _sales_repo_override():
+    """The FastAPI DI override for the sales repo, if tests set one."""
+    from app.main import app
+    from app.dependencies import get_sales_repo
+
+    ov = app.dependency_overrides.get(get_sales_repo)
+    return ov() if ov is not None else None
+
+
 @router.get("/api/bi/forecast/products")
 def forecast(
     params: ParamsDep,
-    sales_repo: SalesRepoDep,
     days: int = Query(default=FORECAST_DAYS_SHORT, ge=1, le=30),
 ) -> dict[str, Any]:
+    """Fetches rows on a short-lived connection, RELEASES it, then trains.
+
+    The ML training takes 1-2 minutes; doing it while holding a pooled
+    connection starved the pool (QueuePool timeout 500s) for every other
+    endpoint. Here the connection lives only for the two quick queries.
+    """
     # Stable daily key: the DATE of the latest activity, not its
     # microsecond timestamp (MAX(transaction_time) jitters per query
     # and would miss the cache). New sales on a new day retrain;
     # same-day sales reuse — a 1x/day retrain ceiling is the intended
     # "train once, reuse" behavior.
-    latest = sales_repo.latest_activity(params)
+    with _repo() as sales_repo:
+        latest = sales_repo.latest_activity(params)
+        # Train on a bounded window: the full-history scan (245k rows)
+        # gets cancelled by the Supabase pooler's statement timeout.
+        # 150 days covers the entire backfill depth.
+        train = params.model_copy(update={"date_from": None})
+        if train.date_to is None and latest is not None:
+            train = train.model_copy(update={"date_to": latest.date()})
+        train = train.model_copy(
+            update={"date_from": _shift(train.date_to, -FORECAST_TRAIN_DAYS)}
+            if train.date_to is not None
+            else {"date_from": None}
+        )
+        rows = sales_repo.get_daily_product_sales(train)
+        counts = sales_repo.data_source_counts(train)
+
     latest_day = None if latest is None else latest.date()
     key = (days, latest_day)
     cached = _cache_load(key)
     if cached is not None:
         return cached
 
-    # Train on a bounded window: the full-history scan (245k rows)
-    # gets cancelled by the Supabase pooler's statement timeout.
-    # 150 days covers the entire backfill depth.
-    train = params.model_copy(update={"date_from": None})
-    if train.date_to is None and latest is not None:
-        train = train.model_copy(update={"date_to": latest_day})
-    train = train.model_copy(
-        update={"date_from": _shift(train.date_to, -FORECAST_TRAIN_DAYS)}
-        if train.date_to is not None
-        else {"date_from": None}
-    )
-    rows = sales_repo.get_daily_product_sales(train)
+    # No connection held from here on: pure compute.
     products = forecast_products(rows, horizon=days)
-    counts = sales_repo.data_source_counts(train)
     payload = envelope(
         {"horizon_days": days, "products": products},
         build_meta(

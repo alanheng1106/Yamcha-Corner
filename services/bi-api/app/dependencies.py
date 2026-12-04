@@ -37,6 +37,18 @@ _demo_expenses: ExpensesRepository | None = None
 _demo_cache: CacheRepository | None = None
 
 
+def get_demo_sales_repo() -> SalesRepository:
+    """The shared demo-mode sales repo, independent of FastAPI DI.
+    Used by code that manages its own short-lived SQL connection and
+    needs the demo fallback outside the dependency system."""
+    global _demo_sales
+    if _demo_sales is None:
+        from app.demo_repositories import DemoSalesRepository
+
+        _demo_sales = DemoSalesRepository()
+    return _demo_sales
+
+
 def get_sales_repo(
     conn: Annotated[object, Depends(get_conn)],
 ) -> SalesRepository:

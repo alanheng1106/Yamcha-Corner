@@ -27,7 +27,9 @@ _MAX_OVERFLOW = 2
 
 def get_engine() -> Engine:
     """Lazily create the engine (small shared pool, pre-ping for pooler
-    connection drops)."""
+    connection drops). Pool checkout timeout is long: during a forecast
+    cold-train other requests may queue behind the pool for minutes —
+    waiting is correct, erroring at 30s produced cascading 500s."""
     global _engine
     if _engine is None:
         _engine = create_engine(
@@ -35,6 +37,7 @@ def get_engine() -> Engine:
             poolclass=QueuePool,
             pool_size=_POOL_SIZE,
             max_overflow=_MAX_OVERFLOW,
+            pool_timeout=600,
             pool_pre_ping=True,
             connect_args={"options": "-c timezone=UTC"},
         )
