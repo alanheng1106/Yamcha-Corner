@@ -80,8 +80,10 @@ async function ForecastContent() {
   // captured into the static prerender shell (Cache Components).
   await io()
 
+  // Full history (capped at 150 days) so the ML model has the long
+  // window it needs: with only 30 days it never enters the competition.
   const to = new Date()
-  const from = new Date(to.getTime() - 29 * 86400_000)
+  const from = new Date(to.getTime() - 149 * 86400_000)
   const q = `date_from=${from.toISOString().slice(0, 10)}&date_to=${to.toISOString().slice(0, 10)}`
 
   const forecast = await fetchBi<ForecastData>(`/api/bi/forecast/products?${q}&days=30`)
