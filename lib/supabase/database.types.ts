@@ -1,5 +1,7 @@
 // Matches supabase/migrations/20261203000000_initial_schema.sql
-// (contract-compliant version) plus Person 3's RPCs from sql/02_functions.sql.
+// (contract-compliant version) plus Person 3's RPCs from sql/02_functions.sql
+// and the expenses module (supabase/migrations/20261204000000_expenses_recurring.sql;
+// expenses itself comes from services/data-gen/migrations/00_missing_tables.sql).
 // Can be regenerated with the Supabase CLI later:
 //   supabase gen types typescript --project-id <ref> > lib/supabase/database.types.ts
 
@@ -25,6 +27,13 @@ export type MovementType =
   | 'adjustment'
   | 'waste'
   | 'sale'
+export type ExpenseCategory =
+  | 'rent'
+  | 'salary'
+  | 'utilities'
+  | 'ingredients'
+  | 'marketing'
+  | 'other'
 
 type TableSchema<Row, Insert, Update, Relationships> = {
   Row: Row
@@ -380,6 +389,101 @@ export interface Database {
           },
         ]
       >
+      expenses: TableSchema<
+        {
+          id: string
+          branch_id: string
+          category: ExpenseCategory
+          amount: number
+          expense_date: string
+          description: string | null
+          data_source: DataSource
+          recurring_id: string | null
+          created_at: string
+        },
+        {
+          id?: string
+          branch_id: string
+          category: ExpenseCategory
+          amount: number
+          expense_date: string
+          description?: string | null
+          data_source?: DataSource
+          recurring_id?: string | null
+          created_at?: string
+        },
+        {
+          id?: string
+          branch_id?: string
+          category?: ExpenseCategory
+          amount?: number
+          expense_date?: string
+          description?: string | null
+          data_source?: DataSource
+          recurring_id?: string | null
+          created_at?: string
+        },
+        [
+          {
+            foreignKeyName: 'expenses_branch_id_fkey'
+            columns: ['branch_id']
+            isOneToOne: false
+            referencedRelation: 'branches'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'expenses_recurring_id_fkey'
+            columns: ['recurring_id']
+            isOneToOne: false
+            referencedRelation: 'recurring_expenses'
+            referencedColumns: ['id']
+          },
+        ]
+      >
+      recurring_expenses: TableSchema<
+        {
+          id: string
+          branch_id: string
+          category: ExpenseCategory
+          amount: number
+          description: string | null
+          day_of_month: number
+          is_active: boolean
+          last_generated_month: string | null
+          created_at: string
+        },
+        {
+          id?: string
+          branch_id: string
+          category: ExpenseCategory
+          amount: number
+          description?: string | null
+          day_of_month: number
+          is_active?: boolean
+          last_generated_month?: string | null
+          created_at?: string
+        },
+        {
+          id?: string
+          branch_id?: string
+          category?: ExpenseCategory
+          amount?: number
+          description?: string | null
+          day_of_month?: number
+          is_active?: boolean
+          last_generated_month?: string | null
+          created_at?: string
+        },
+        [
+          {
+            foreignKeyName: 'recurring_expenses_branch_id_fkey'
+            columns: ['branch_id']
+            isOneToOne: false
+            referencedRelation: 'branches'
+            referencedColumns: ['id']
+          },
+        ]
+      >
       sales_transactions: TableSchema<
         {
           id: string
@@ -492,6 +596,12 @@ export interface Database {
           p_note?: string
         }
         Returns: Record<string, unknown>
+      }
+      generate_recurring_expenses: {
+        Args: {
+          p_branch_id?: string
+        }
+        Returns: number
       }
       create_inventory_row: {
         Args: {
