@@ -338,6 +338,10 @@ export default function ExpensesPage() {
     purchases: ExpenseRow[];
     ingredientCount?: number;
   } | null>(null);
+  // date range filter inside the supplier purchase dialog; null = no
+  // bound. Reset whenever a different supplier opens.
+  const [dialogFrom, setDialogFrom] = useState<string | null>(null);
+  const [dialogTo, setDialogTo] = useState<string | null>(null);
   const [rCategory, setRCategory] = useState<SelectableCategory>("rent");
   const [rAmount, setRAmount] = useState("");
   const [rDay, setRDay] = useState("1");
@@ -1003,7 +1007,11 @@ export default function ExpensesPage() {
                   key={s.supplier}
                   variant="outline"
                   className="h-auto flex-col items-start gap-1 rounded-lg bg-muted/20 px-3 py-2.5 text-left"
-                  onClick={() => setSupplierDetail(s)}
+                  onClick={() => {
+                    setDialogFrom(null);
+                    setDialogTo(null);
+                    setSupplierDetail(s);
+                  }}
                   title={`Show all ${s.count} purchases from ${s.supplier}`}
                 >
                   <div className="flex w-full min-w-0 items-center gap-2.5">
@@ -1298,50 +1306,103 @@ export default function ExpensesPage() {
               {formatRM(supplierDetail?.amount ?? 0)} total in the selected range
             </DialogDescription>
           </DialogHeader>
-          {supplierDetail && supplierDetail.purchases.length > 0 ? (
-            <div className="max-h-[60vh] overflow-y-auto rounded-md border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Ingredient</TableHead>
-                    <TableHead className="text-right">Qty</TableHead>
-                    <TableHead>Unit</TableHead>
-                    <TableHead className="text-right">Amount (RM)</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {[...supplierDetail.purchases]
-                    .sort((a, b) => b.expense_date.localeCompare(a.expense_date))
-                    .map((p) => {
-                      const detail = purchaseDetailFromDescription(p.description);
-                      return (
-                        <TableRow key={p.id}>
-                          <TableCell className="whitespace-nowrap">{p.expense_date}</TableCell>
-                          <TableCell className="font-medium">{detail.ingredient}</TableCell>
-                          <TableCell className="text-right tabular-nums">
-                            {detail.quantity != null ? detail.quantity.toFixed(1) : "—"}
-                          </TableCell>
-                          <TableCell>{detail.unit || "—"}</TableCell>
-                          <TableCell className="text-right tabular-nums">
-                            {formatRM(Number(p.amount))}
-                          </TableCell>
+          {supplierDetail && supplierDetail.purchases.length > 0 ? (() => {
+            // live date range filter: From/To narrow the list, and the
+            // count / average / total recompute over what's shown
+            const filtered = supplierDetail.purchases.filter((p) => {
+              if (dialogFrom && p.expense_date < dialogFrom) return false;
+              if (dialogTo && p.expense_date > dialogTo) return false;
+              return true;
+            });
+            const filteredTotal = filtered.reduce((sum, p) => sum + Number(p.amount), 0);
+            return (
+              <>
+                <div className="flex flex-wrap items-end gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">From</Label>
+                    <DatePicker
+                      value={dialogFrom}
+                      onChange={(v) => setDialogFrom(v)}
+                      aria-label="Filter purchases from date"
+                      className="w-[150px]"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">To</Label>
+                    <DatePicker
+                      value={dialogTo}
+                      onChange={(v) => setDialogTo(v)}
+                      aria-label="Filter purchases to date"
+                      className="w-[150px]"
+                    />
+                  </div>
+                  {(dialogFrom || dialogTo) && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setDialogFrom(null);
+                        setDialogTo(null);
+                      }}
+                    >
+                      Clear
+                    </Button>
+                  )}
+                  <span className="ml-auto text-xs text-muted-foreground">
+                    {filtered.length} of {supplierDetail.purchases.length} purchases
+                  </span>
+                </div>
+                {filtered.length === 0 ? (
+                  <p className="py-8 text-center text-sm text-muted-foreground">
+                    No purchases between the selected dates.
+                  </p>
+                ) : (
+                  <div className="max-h-[60vh] overflow-y-auto rounded-md border">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Date</TableHead>
+                          <TableHead>Ingredient</TableHead>
+                          <TableHead className="text-right">Qty</TableHead>
+                          <TableHead>Unit</TableHead>
+                          <TableHead className="text-right">Amount (RM)</TableHead>
                         </TableRow>
-                      );
-                    })}
-                </TableBody>
-              </Table>
-              <div className="flex items-center justify-between border-t bg-muted/50 px-3 py-2 text-sm">
-                <span className="text-muted-foreground">
-                  {supplierDetail.count} purchase{supplierDetail.count === 1 ? "" : "s"} ·
-                  average {formatRM(supplierDetail.amount / supplierDetail.count)}
-                </span>
-                <span className="font-semibold tabular-nums text-orange-600 dark:text-orange-400">
-                  Total {formatRM(supplierDetail.amount)}
-                </span>
-              </div>
-            </div>
-          ) : (
+                      </TableHeader>
+                      <TableBody>
+                        {[...filtered]
+                          .sort((a, b) => b.expense_date.localeCompare(a.expense_date))
+                          .map((p) => {
+                            const detail = purchaseDetailFromDescription(p.description);
+                            return (
+                              <TableRow key={p.id}>
+                                <TableCell className="whitespace-nowrap">{p.expense_date}</TableCell>
+                                <TableCell className="font-medium">{detail.ingredient}</TableCell>
+                                <TableCell className="text-right tabular-nums">
+                                  {detail.quantity != null ? detail.quantity.toFixed(1) : "—"}
+                                </TableCell>
+                                <TableCell>{detail.unit || "—"}</TableCell>
+                                <TableCell className="text-right tabular-nums">
+                                  {formatRM(Number(p.amount))}
+                                </TableCell>
+                              </TableRow>
+                            );
+                          })}
+                      </TableBody>
+                    </Table>
+                    <div className="flex items-center justify-between border-t bg-muted/50 px-3 py-2 text-sm">
+                      <span className="text-muted-foreground">
+                        {filtered.length} purchase{filtered.length === 1 ? "" : "s"} ·
+                        average {formatRM(filteredTotal / filtered.length)}
+                      </span>
+                      <span className="font-semibold tabular-nums text-orange-600 dark:text-orange-400">
+                        Total {formatRM(filteredTotal)}
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </>
+            );
+          })() : (
             <p className="py-8 text-center text-sm text-muted-foreground">
               No purchases recorded for this supplier.
             </p>
