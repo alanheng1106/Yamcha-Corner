@@ -497,9 +497,9 @@ export default function ExpensesPage() {
         amount: v.amount,
         count: v.count,
         purchases: v.purchases,
-        // "12.5 kg · 8 L" style summary for the tile
-        qtySummary: [...v.quantities.entries()]
-          .map(([unit, q]) => `${q.toFixed(1)} ${unit}`)
+        // "12.5 · 8" style summary for the tile — totals only, no units
+        qtySummary: [...v.quantities.values()]
+          .map((q) => q.toFixed(1))
           .join(" · "),
         ingredientCount: v.distinctIngredients.size,
       }))
@@ -1014,27 +1014,27 @@ export default function ExpensesPage() {
                 <Button
                   key={s.supplier}
                   variant="outline"
-                  className="h-auto justify-between rounded-lg bg-muted/20 px-3 py-2.5 text-left"
+                  className="h-auto flex-col items-start gap-1 rounded-lg bg-muted/20 px-3 py-2.5 text-left"
                   onClick={() => setSupplierDetail(s)}
                   title={`Show all ${s.count} purchases from ${s.supplier}`}
                 >
-                  <div className="flex min-w-0 items-center gap-2.5">
+                  <div className="flex w-full min-w-0 items-center gap-2.5">
                     <SupplierLogo supplier={s.supplier} />
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">{s.supplier}</p>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="truncate text-xs text-muted-foreground">
                         {s.count} purchase{s.count === 1 ? "" : "s"} ·{" "}
                         {s.ingredientCount} ingredient{s.ingredientCount === 1 ? "" : "s"} · click
                         for details
                       </p>
                       {s.qtySummary && (
-                        <p className="truncate text-xs tabular-nums text-orange-600 dark:text-orange-400">
-                          {s.qtySummary}
+                        <p className="truncate text-xs tabular-nums text-muted-foreground">
+                          qty: {s.qtySummary}
                         </p>
                       )}
                     </div>
                   </div>
-                  <p className="shrink-0 text-sm font-medium tabular-nums text-orange-600 dark:text-orange-400">
+                  <p className="w-full text-right text-sm font-medium tabular-nums text-orange-600 dark:text-orange-400">
                     {formatRM(s.amount)}
                   </p>
                 </Button>
@@ -1314,7 +1314,7 @@ export default function ExpensesPage() {
               {supplierDetail?.count} purchase{supplierDetail?.count === 1 ? "" : "s"} ·{" "}
               {formatRM(supplierDetail?.amount ?? 0)} total in the selected range
               {supplierDetail?.qtySummary
-                ? ` · quantity: ${supplierDetail.qtySummary}`
+                ? ` · total qty: ${supplierDetail.qtySummary}`
                 : ""}
             </DialogDescription>
           </DialogHeader>
