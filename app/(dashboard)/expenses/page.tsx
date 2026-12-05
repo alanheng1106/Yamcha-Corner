@@ -336,6 +336,8 @@ export default function ExpensesPage() {
     amount: number;
     count: number;
     purchases: ExpenseRow[];
+    qtySummary?: string;
+    ingredientCount?: number;
   } | null>(null);
   const [rCategory, setRCategory] = useState<SelectableCategory>("rent");
   const [rAmount, setRAmount] = useState("");
@@ -453,21 +455,54 @@ export default function ExpensesPage() {
 
     // ingredient purchases grouped by supplier (description carries the
     // supplier name: "Ingredient purchase from X Sdn Bhd"); keep each
-    // purchase row for the supplier detail dialog
+    // purchase row for the supplier detail dialog, plus per-tile quantity
+    // summaries parsed from the descriptions
     const bySupplier = new Map<
       string,
-      { amount: number; count: number; purchases: ExpenseRow[] }
+      {
+        amount: number;
+        count: number;
+        purchases: ExpenseRow[];
+        // unit -> total quantity bought in that unit (kg, L, pc...)
+        quantities: Map<string, number>;
+        distinctIngredients: Set<string>;
+      }
     >();
     for (const r of ingredientRows) {
       const supplier = supplierFromDescription(r.description);
-      const entry = bySupplier.get(supplier) ?? { amount: 0, count: 0, purchases: [] };
+      const entry =
+        bySupplier.get(supplier) ?? {
+          amount: 0,
+          count: 0,
+          purchases: [],
+          quantities: new Map<string, number>(),
+          distinctIngredients: new Set<string>(),
+        };
       entry.amount += Number(r.amount);
       entry.count += 1;
       entry.purchases.push(r);
+      const detail = purchaseDetailFromDescription(r.description);
+      if (detail.quantity != null && detail.unit) {
+        entry.quantities.set(
+          detail.unit,
+          (entry.quantities.get(detail.unit) ?? 0) + detail.quantity
+        );
+      }
+      entry.distinctIngredients.add(detail.ingredient);
       bySupplier.set(supplier, entry);
     }
     const suppliers = [...bySupplier.entries()]
-      .map(([supplier, v]) => ({ supplier, ...v }))
+      .map(([supplier, v]) => ({
+        supplier,
+        amount: v.amount,
+        count: v.count,
+        purchases: v.purchases,
+        // "12.5 kg · 8 L" style summary for the tile
+        qtySummary: [...v.quantities.entries()]
+          .map(([unit, q]) => `${q.toFixed(1)} ${unit}`)
+          .join(" · "),
+        ingredientCount: v.distinctIngredients.size,
+      }))
       .sort((a, b) => b.amount - a.amount);
 
     // daily bars for a rolling 30-day window ending today: the chart next
@@ -988,8 +1023,15 @@ export default function ExpensesPage() {
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">{s.supplier}</p>
                       <p className="text-xs text-muted-foreground">
-                        {s.count} purchase{s.count === 1 ? "" : "s"} · click for details
+                        {s.count} purchase{s.count === 1 ? "" : "s"} ·{" "}
+                        {s.ingredientCount} ingredient{s.ingredientCount === 1 ? "" : "s"} · click
+                        for details
                       </p>
+                      {s.qtySummary && (
+                        <p className="truncate text-xs tabular-nums text-orange-600 dark:text-orange-400">
+                          {s.qtySummary}
+                        </p>
+                      )}
                     </div>
                   </div>
                   <p className="shrink-0 text-sm font-medium tabular-nums text-orange-600 dark:text-orange-400">
@@ -1271,6 +1313,9 @@ export default function ExpensesPage() {
             <DialogDescription>
               {supplierDetail?.count} purchase{supplierDetail?.count === 1 ? "" : "s"} ·{" "}
               {formatRM(supplierDetail?.amount ?? 0)} total in the selected range
+              {supplierDetail?.qtySummary
+                ? ` · quantity: ${supplierDetail.qtySummary}`
+                : ""}
             </DialogDescription>
           </DialogHeader>
           {supplierDetail && supplierDetail.purchases.length > 0 ? (
