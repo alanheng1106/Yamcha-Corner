@@ -336,7 +336,6 @@ export default function ExpensesPage() {
     amount: number;
     count: number;
     purchases: ExpenseRow[];
-    qtySummary?: string;
     ingredientCount?: number;
   } | null>(null);
   const [rCategory, setRCategory] = useState<SelectableCategory>("rent");
@@ -464,7 +463,6 @@ export default function ExpensesPage() {
         count: number;
         purchases: ExpenseRow[];
         // unit -> total quantity bought in that unit (kg, L, pc...)
-        quantities: Map<string, number>;
         distinctIngredients: Set<string>;
       }
     >();
@@ -475,20 +473,14 @@ export default function ExpensesPage() {
           amount: 0,
           count: 0,
           purchases: [],
-          quantities: new Map<string, number>(),
           distinctIngredients: new Set<string>(),
         };
       entry.amount += Number(r.amount);
       entry.count += 1;
       entry.purchases.push(r);
-      const detail = purchaseDetailFromDescription(r.description);
-      if (detail.quantity != null && detail.unit) {
-        entry.quantities.set(
-          detail.unit,
-          (entry.quantities.get(detail.unit) ?? 0) + detail.quantity
-        );
-      }
-      entry.distinctIngredients.add(detail.ingredient);
+      entry.distinctIngredients.add(
+        purchaseDetailFromDescription(r.description).ingredient
+      );
       bySupplier.set(supplier, entry);
     }
     const suppliers = [...bySupplier.entries()]
@@ -497,10 +489,6 @@ export default function ExpensesPage() {
         amount: v.amount,
         count: v.count,
         purchases: v.purchases,
-        // "12.5 · 8" style summary for the tile — totals only, no units
-        qtySummary: [...v.quantities.values()]
-          .map((q) => q.toFixed(1))
-          .join(" · "),
         ingredientCount: v.distinctIngredients.size,
       }))
       .sort((a, b) => b.amount - a.amount);
@@ -1027,11 +1015,6 @@ export default function ExpensesPage() {
                         {s.ingredientCount} ingredient{s.ingredientCount === 1 ? "" : "s"} · click
                         for details
                       </p>
-                      {s.qtySummary && (
-                        <p className="truncate text-xs tabular-nums text-muted-foreground">
-                          qty: {s.qtySummary}
-                        </p>
-                      )}
                     </div>
                   </div>
                   <p className="w-full text-right text-sm font-medium tabular-nums text-orange-600 dark:text-orange-400">
@@ -1313,9 +1296,6 @@ export default function ExpensesPage() {
             <DialogDescription>
               {supplierDetail?.count} purchase{supplierDetail?.count === 1 ? "" : "s"} ·{" "}
               {formatRM(supplierDetail?.amount ?? 0)} total in the selected range
-              {supplierDetail?.qtySummary
-                ? ` · total qty: ${supplierDetail.qtySummary}`
-                : ""}
             </DialogDescription>
           </DialogHeader>
           {supplierDetail && supplierDetail.purchases.length > 0 ? (
