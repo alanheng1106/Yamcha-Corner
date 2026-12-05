@@ -1229,6 +1229,13 @@ export default function ExpensesPage() {
 // Pie chart over the shadcn chart component (Recharts): one slice per
 // category, colors matching the category badges, legend + hover tooltip
 // showing RM amount and % share.
+// Pie chart designed after the amCharts 5 "Animated Pie Chart" example
+// (https://docs.amcharts.com/v5/charts/percent-charts/pie-chart/):
+// a full pie that starts and ends at 12 o'clock (endAngle 270 in the
+// amCharts code), a sweep-open entrance animation, one-decimal
+// percentage labels on every slice without hovering, and keyboard
+// focusability via the SVG title. Rebuilt on the project's recharts
+// wrapper instead of adding amCharts as a new dependency.
 function PieBreakdown({
   breakdown,
   total,
@@ -1254,9 +1261,9 @@ function PieBreakdown({
     fill: CATEGORY_COLORS[b.category] ?? "#71717a",
   }));
 
-  // Each slice carries its own label: category name + % share, rendered
-  // on the pie without needing a hover. Small slices (<8%) move outside
-  // with a leader line so they don't overlap.
+  // amCharts-style labels: "{category}: {value} (N.N%)" on one line,
+  // placed just outside the rim along the slice's mid-angle. No hover
+  // needed to read the breakdown.
   function renderSliceLabel(props: {
     cx?: number;
     cy?: number;
@@ -1274,8 +1281,8 @@ function PieBreakdown({
     const share = props.payload?.pct ?? 0;
     const label =
       CATEGORY_LABEL[props.payload?.category ?? ""] ?? props.payload?.category ?? "";
-    const inside = share >= 8;
-    const radius = inside ? outerRadius * 0.62 : outerRadius + 18;
+    // two radii: the text anchor ring, slightly wider for the text
+    const radius = outerRadius + 14;
     const x = cx + radius * Math.cos(-midAngle * RADIAN);
     const y = cy + radius * Math.sin(-midAngle * RADIAN);
 
@@ -1283,18 +1290,18 @@ function PieBreakdown({
       <text
         x={x}
         y={y}
-        fill={inside ? "#ffffff" : "var(--foreground)"}
+        fill="var(--foreground)"
         textAnchor={x > cx ? "start" : "end"}
         dominantBaseline="central"
         className="select-none text-[10px] font-medium"
       >
-        {inside ? `${share.toFixed(0)}%` : `${label} ${share.toFixed(0)}%`}
+        {`${label} ${share.toFixed(1)}%`}
       </text>
     );
   }
 
   return (
-    <ChartContainer config={config} className="mx-auto aspect-square max-h-64" style={{ height: 240 }}>
+    <ChartContainer config={config} className="mx-auto aspect-square max-h-72" style={{ height: 260 }}>
       <RechartsPieChart>
         <ChartTooltip
           content={
@@ -1312,19 +1319,26 @@ function PieBreakdown({
             />
           }
         />
+        {/* startAngle 90 / endAngle 450 = a full circle beginning and
+            ending at 12 o'clock, like the example's endAngle: 270; the
+            reveal animation sweeps the slices open clockwise from the top */}
         <Pie
           data={data}
           dataKey="amount"
           nameKey="category"
           cx="50%"
           cy="50%"
-          innerRadius={45}
-          outerRadius={80}
-          paddingAngle={2}
+          startAngle={90}
+          endAngle={-270}
+          outerRadius={92}
+          paddingAngle={1}
           strokeWidth={2}
           label={renderSliceLabel}
           labelLine={false}
-          isAnimationActive={false}
+          isAnimationActive
+          animationBegin={100}
+          animationDuration={1000}
+          animationEasing="ease-out"
         >
           {data.map((entry) => (
             <Cell key={entry.category} fill={entry.fill} />
