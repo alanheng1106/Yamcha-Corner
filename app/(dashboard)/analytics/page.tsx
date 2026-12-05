@@ -78,7 +78,16 @@ type ProfitSummary = {
     operating_expenses: number
     net_profit: number
   }
-  periods: { daily: { period: string; revenue: number; net_profit: number }[] }
+  periods: {
+    daily: {
+      period: string
+      revenue: number
+      cogs: number
+      gross_profit: number
+      operating_expenses: number
+      net_profit: number
+    }[]
+  }
 }
 
 type ProfitForecast = {
@@ -436,17 +445,22 @@ function ProfitSection({
     <div className="grid gap-4 lg:grid-cols-3">
       <Card className="lg:col-span-2">
         <CardHeader>
-          <CardTitle>Daily revenue vs net profit</CardTitle>
-          <CardDescription>Last 30 days, from recorded sales and expenses</CardDescription>
+          <CardTitle>Daily expenses vs profit</CardTitle>
+          <CardDescription>
+            Last 30 days, from recorded sales and expenses
+          </CardDescription>
         </CardHeader>
         <CardContent>
           {daily.length >= 2 ? (
             <DailyAreaChart
-              points={daily.map((d) => ({
+              dualPoints={daily.map((d) => ({
                 label: d.period.slice(5),
-                value: d.revenue,
+                // expenses per day: operating expenses + COGS (ingredient
+                // cost), so the profit line is revenue - this
+                primary: (d.operating_expenses ?? 0) + (d.cogs ?? 0),
+                secondary: d.net_profit,
               }))}
-              valueLabel="Revenue"
+              seriesLabels={['Expenses', 'Net profit']}
               currency
             />
           ) : (
