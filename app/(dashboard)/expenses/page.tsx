@@ -160,6 +160,25 @@ function supplierFromDescription(description: string | null): string {
   return match ? match[1].trim() : description;
 }
 
+// "Ingredient purchase from X Sdn Bhd: Mutton (6.7 kg)" ->
+// { ingredient: "Mutton", quantity: 6.7, unit: "kg" }; unparseable
+// descriptions fall back to the whole text as the ingredient
+function purchaseDetailFromDescription(description: string | null): {
+  ingredient: string;
+  quantity: number | null;
+  unit: string;
+} {
+  if (!description) return { ingredient: "Unknown item", quantity: null, unit: "" };
+  const match = description.match(/:\s*(.+?)\s*\((\d+(?:\.\d+)?)\s+([a-zA-Z]+)\)\s*$/);
+  if (!match) {
+    const bare = description.match(/:\s*(.+)$/);
+    return bare
+      ? { ingredient: bare[1].trim(), quantity: null, unit: "" }
+      : { ingredient: description, quantity: null, unit: "" };
+  }
+  return { ingredient: match[1], quantity: Number(match[2]), unit: match[3] };
+}
+
 // Supplier logos (public/suppliers/*.png); keyword match on the supplier
 // name falls back to the generic truck icon when no logo matches.
 const SUPPLIER_LOGOS: { keyword: RegExp; src: string }[] = [
@@ -1260,24 +1279,31 @@ export default function ExpensesPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Date</TableHead>
-                    <TableHead>What</TableHead>
+                    <TableHead>Ingredient</TableHead>
+                    <TableHead className="text-right">Qty</TableHead>
+                    <TableHead>Unit</TableHead>
                     <TableHead className="text-right">Amount (RM)</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {[...supplierDetail.purchases]
                     .sort((a, b) => b.expense_date.localeCompare(a.expense_date))
-                    .map((p) => (
-                      <TableRow key={p.id}>
-                        <TableCell className="whitespace-nowrap">{p.expense_date}</TableCell>
-                        <TableCell className="max-w-[300px] truncate" title={p.description ?? ""}>
-                          {p.description ?? "Ingredient purchase"}
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {formatRM(Number(p.amount))}
-                        </TableCell>
-                      </TableRow>
-                    ))}
+                    .map((p) => {
+                      const detail = purchaseDetailFromDescription(p.description);
+                      return (
+                        <TableRow key={p.id}>
+                          <TableCell className="whitespace-nowrap">{p.expense_date}</TableCell>
+                          <TableCell className="font-medium">{detail.ingredient}</TableCell>
+                          <TableCell className="text-right tabular-nums">
+                            {detail.quantity != null ? detail.quantity.toFixed(1) : "—"}
+                          </TableCell>
+                          <TableCell>{detail.unit || "—"}</TableCell>
+                          <TableCell className="text-right tabular-nums">
+                            {formatRM(Number(p.amount))}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
                 </TableBody>
               </Table>
               <div className="flex items-center justify-between border-t bg-muted/50 px-3 py-2 text-sm">
