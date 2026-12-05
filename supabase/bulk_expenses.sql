@@ -52,7 +52,7 @@ select
   b.id,
   'ingredients',
   round((qty.q * i.cost_per_unit)::numeric, 2),
-  current_date - (g.n % 30),
+  current_date - ((g.n % 6)::int),  -- last 6 days: inside the current month
   'Ingredient purchase from ' || s.name || ': ' || i.name
     || ' (' || round(qty.q::numeric, 1) || ' ' || i.unit || ')',
   'simulated'
