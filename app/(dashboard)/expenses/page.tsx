@@ -1250,11 +1250,51 @@ function PieBreakdown({
   const data = breakdown.map((b) => ({
     category: b.category,
     amount: b.amount,
+    pct: b.share,
     fill: CATEGORY_COLORS[b.category] ?? "#71717a",
   }));
 
+  // Each slice carries its own label: category name + % share, rendered
+  // on the pie without needing a hover. Small slices (<8%) move outside
+  // with a leader line so they don't overlap.
+  function renderSliceLabel(props: {
+    cx?: number;
+    cy?: number;
+    midAngle?: number;
+    innerRadius?: number;
+    outerRadius?: number;
+    percent?: number;
+    payload?: { pct: number; category: string };
+  }) {
+    const RADIAN = Math.PI / 180;
+    const cx = props.cx ?? 0;
+    const cy = props.cy ?? 0;
+    const midAngle = props.midAngle ?? 0;
+    const outerRadius = props.outerRadius ?? 80;
+    const share = props.payload?.pct ?? 0;
+    const label =
+      CATEGORY_LABEL[props.payload?.category ?? ""] ?? props.payload?.category ?? "";
+    const inside = share >= 8;
+    const radius = inside ? outerRadius * 0.62 : outerRadius + 18;
+    const x = cx + radius * Math.cos(-midAngle * RADIAN);
+    const y = cy + radius * Math.sin(-midAngle * RADIAN);
+
+    return (
+      <text
+        x={x}
+        y={y}
+        fill={inside ? "#ffffff" : "var(--foreground)"}
+        textAnchor={x > cx ? "start" : "end"}
+        dominantBaseline="central"
+        className="select-none text-[10px] font-medium"
+      >
+        {inside ? `${share.toFixed(0)}%` : `${label} ${share.toFixed(0)}%`}
+      </text>
+    );
+  }
+
   return (
-    <ChartContainer config={config} className="mx-auto aspect-square max-h-52" style={{ height: 208 }}>
+    <ChartContainer config={config} className="mx-auto aspect-square max-h-64" style={{ height: 240 }}>
       <RechartsPieChart>
         <ChartTooltip
           content={
@@ -1272,7 +1312,20 @@ function PieBreakdown({
             />
           }
         />
-        <Pie data={data} dataKey="amount" nameKey="category" innerRadius={45} outerRadius={80} paddingAngle={2} strokeWidth={2}>
+        <Pie
+          data={data}
+          dataKey="amount"
+          nameKey="category"
+          cx="50%"
+          cy="50%"
+          innerRadius={45}
+          outerRadius={80}
+          paddingAngle={2}
+          strokeWidth={2}
+          label={renderSliceLabel}
+          labelLine={false}
+          isAnimationActive={false}
+        >
           {data.map((entry) => (
             <Cell key={entry.category} fill={entry.fill} />
           ))}
