@@ -443,7 +443,7 @@ function ProfitSection({
 
   return (
     <div className="grid gap-4 lg:grid-cols-3">
-      <Card className="lg:col-span-2">
+      <Card className="lg:col-span-3 xl:col-span-2">
         <CardHeader>
           <CardTitle>Daily expenses vs profit</CardTitle>
           <CardDescription>
@@ -462,6 +462,7 @@ function ProfitSection({
               }))}
               seriesLabels={['Expenses', 'Net profit']}
               currency
+              height={340}
             />
           ) : (
             <p className="py-8 text-center text-sm text-muted-foreground">

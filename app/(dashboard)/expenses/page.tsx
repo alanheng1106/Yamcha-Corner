@@ -830,7 +830,7 @@ export default function ExpensesPage() {
                 points={stats.dailyBars}
                 valueLabel="Expenses"
                 currency
-                height={200}
+                height={340}
               />
             )}
           </CardContent>
