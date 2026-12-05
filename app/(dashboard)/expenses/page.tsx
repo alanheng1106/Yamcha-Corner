@@ -1261,9 +1261,11 @@ function PieBreakdown({
     fill: CATEGORY_COLORS[b.category] ?? "#71717a",
   }));
 
-  // amCharts-style labels: "{category}: {value} (N.N%)" on one line,
-  // placed just outside the rim along the slice's mid-angle. No hover
-  // needed to read the breakdown.
+  // amCharts-style labels: "{category} N.N%" placed outside the rim along
+  // the slice's mid-angle. Labels near the top and bottom of the circle
+  // get spread vertically so adjacent slices can't overlap or clip
+  // (Rent's mid-angle points at 12 o'clock, where a plain radial label
+  // flies off the container — that's what clipped it before).
   function renderSliceLabel(props: {
     cx?: number;
     cy?: number;
@@ -1271,6 +1273,7 @@ function PieBreakdown({
     innerRadius?: number;
     outerRadius?: number;
     percent?: number;
+    index?: number;
     payload?: { pct: number; category: string };
   }) {
     const RADIAN = Math.PI / 180;
@@ -1279,17 +1282,27 @@ function PieBreakdown({
     const midAngle = props.midAngle ?? 0;
     const outerRadius = props.outerRadius ?? 80;
     const share = props.payload?.pct ?? 0;
+    const index = props.index ?? 0;
     const label =
       CATEGORY_LABEL[props.payload?.category ?? ""] ?? props.payload?.category ?? "";
-    // two radii: the text anchor ring, slightly wider for the text
-    const radius = outerRadius + 14;
-    const x = cx + radius * Math.cos(-midAngle * RADIAN);
-    const y = cy + radius * Math.sin(-midAngle * RADIAN);
+    const radius = outerRadius + 18;
+
+    // normalise the amCharts-style sweep (from 12 o'clock clockwise)
+    // to a 0-360 bearing where 0 = top
+    const bearing = ((90 - midAngle) % 360 + 360) % 360;
+    const x = cx + radius * Math.sin(bearing * RADIAN);
+    const y = cy - radius * Math.cos(bearing * RADIAN);
+
+    // vertical spread for labels crowding the top or bottom of the
+    // circle: stack them by slice order instead of sharing a y
+    const nearPole = bearing < 40 || bearing > 320 || (bearing > 140 && bearing < 220);
+    const spread = nearPole ? (index % 2 === 0 ? -7 : 7) : 0;
+    const textY = y + spread;
 
     return (
       <text
         x={x}
-        y={y}
+        y={textY}
         fill="var(--foreground)"
         textAnchor={x > cx ? "start" : "end"}
         dominantBaseline="central"
@@ -1301,8 +1314,8 @@ function PieBreakdown({
   }
 
   return (
-    <ChartContainer config={config} className="mx-auto aspect-square max-h-72" style={{ height: 260 }}>
-      <RechartsPieChart>
+    <ChartContainer config={config} className="mx-auto aspect-square max-h-72" style={{ height: 272 }}>
+      <RechartsPieChart margin={{ top: 24, bottom: 24, left: 8, right: 8 }}>
         <ChartTooltip
           content={
             <ChartTooltipContent
@@ -1330,7 +1343,7 @@ function PieBreakdown({
           cy="50%"
           startAngle={90}
           endAngle={-270}
-          outerRadius={92}
+          outerRadius="68%"
           paddingAngle={1}
           strokeWidth={2}
           label={renderSliceLabel}
