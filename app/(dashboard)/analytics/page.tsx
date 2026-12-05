@@ -447,7 +447,7 @@ function ProfitSection({
                 value: d.revenue,
               }))}
               valueLabel="Revenue"
-              formatValue={(v) => myr(v)}
+              currency
             />
           ) : (
             <p className="py-8 text-center text-sm text-muted-foreground">

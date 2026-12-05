@@ -829,7 +829,7 @@ export default function ExpensesPage() {
               <DailyAreaChart
                 points={stats.dailyBars}
                 valueLabel="Expenses"
-                formatValue={(v) => `RM ${v.toFixed(2)}`}
+                currency
                 height={200}
               />
             )}

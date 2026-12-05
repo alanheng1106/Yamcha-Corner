@@ -26,20 +26,24 @@ const chartConfig = {
 export function DailyAreaChart({
   points,
   valueLabel = 'Amount',
-  formatValue,
+  currency = false,
   windowLabel = 'Last 30 days',
   height = 200,
   className,
 }: {
   points: DailyAreaPoint[]
   valueLabel?: string
-  formatValue?: (v: number) => string
+  /** render values as RM x.xx instead of a plain number (client-side,
+      so server components can pass a flag instead of a function) */
+  currency?: boolean
   windowLabel?: string
   height?: number
   className?: string
 }) {
   if (points.length < 2) return null
-  const fmt = formatValue ?? ((v: number) => v.toFixed(2))
+  const fmt = currency
+    ? (v: number) => `RM ${v.toFixed(2)}`
+    : (v: number) => v.toFixed(2)
 
   // trend: last 7 days vs the 7 days before that (when the window is
   // long enough), otherwise vs the first value in the window
