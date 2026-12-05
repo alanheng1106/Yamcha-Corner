@@ -20,7 +20,7 @@ select
   c.category,
   round((c.lo + random() * (c.hi - c.lo))::numeric, 2),
   current_date - g.day_offset,
-  c.descr || ' (auto-generated)',
+  c.descr,
   'simulated'
 from public.branches b
 cross join generate_series(0, 29) as g(day_offset)

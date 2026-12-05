@@ -154,7 +154,9 @@ function CategoryIcon({ category, className }: { category: string; className?: s
 // "Ingredient purchase from X Sdn Bhd" -> "X Sdn Bhd"
 function supplierFromDescription(description: string | null): string {
   if (!description) return "Unknown supplier";
-  const match = description.match(/from\s+(.+)$/i);
+  // stop at the ":" before the item detail, e.g.
+  // "Ingredient purchase from X Sdn Bhd: Mutton (6.7 kg)" -> "X Sdn Bhd"
+  const match = description.match(/from\s+([^:]+?)(?::|$)/);
   return match ? match[1].trim() : description;
 }
 
@@ -308,6 +310,14 @@ export default function ExpensesPage() {
 
   // recurring template dialog
   const [recurringDialog, setRecurringDialog] = useState<RecurringDialog | null>(null);
+
+  // supplier purchase detail dialog (Ingredient Purchases section)
+  const [supplierDetail, setSupplierDetail] = useState<{
+    supplier: string;
+    amount: number;
+    count: number;
+    purchases: ExpenseRow[];
+  } | null>(null);
   const [rCategory, setRCategory] = useState<SelectableCategory>("rent");
   const [rAmount, setRAmount] = useState("");
   const [rDay, setRDay] = useState("1");
@@ -423,13 +433,18 @@ export default function ExpensesPage() {
     const topCategory = breakdown[0] ?? null;
 
     // ingredient purchases grouped by supplier (description carries the
-    // supplier name: "Ingredient purchase from X Sdn Bhd")
-    const bySupplier = new Map<string, { amount: number; count: number }>();
+    // supplier name: "Ingredient purchase from X Sdn Bhd"); keep each
+    // purchase row for the supplier detail dialog
+    const bySupplier = new Map<
+      string,
+      { amount: number; count: number; purchases: ExpenseRow[] }
+    >();
     for (const r of ingredientRows) {
       const supplier = supplierFromDescription(r.description);
-      const entry = bySupplier.get(supplier) ?? { amount: 0, count: 0 };
+      const entry = bySupplier.get(supplier) ?? { amount: 0, count: 0, purchases: [] };
       entry.amount += Number(r.amount);
       entry.count += 1;
+      entry.purchases.push(r);
       bySupplier.set(supplier, entry);
     }
     const suppliers = [...bySupplier.entries()]
@@ -942,23 +957,26 @@ export default function ExpensesPage() {
           <CardContent>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {stats.suppliers.map((s) => (
-                <div
+                <Button
                   key={s.supplier}
-                  className="flex items-center justify-between gap-3 rounded-lg border bg-muted/20 px-3 py-2.5"
+                  variant="outline"
+                  className="h-auto justify-between rounded-lg bg-muted/20 px-3 py-2.5 text-left"
+                  onClick={() => setSupplierDetail(s)}
+                  title={`Show all ${s.count} purchases from ${s.supplier}`}
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
                     <SupplierLogo supplier={s.supplier} />
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">{s.supplier}</p>
                       <p className="text-xs text-muted-foreground">
-                        {s.count} purchase{s.count === 1 ? "" : "s"}
+                        {s.count} purchase{s.count === 1 ? "" : "s"} · click for details
                       </p>
                     </div>
                   </div>
                   <p className="shrink-0 text-sm font-medium tabular-nums text-orange-600 dark:text-orange-400">
                     {formatRM(s.amount)}
                   </p>
-                </div>
+                </Button>
               ))}
             </div>
             <div className="mt-3 flex items-center justify-end gap-2 border-t pt-3 text-sm">
@@ -1220,6 +1238,63 @@ export default function ExpensesPage() {
               {rSaving ? "Saving..." : "Save"}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Supplier purchase detail dialog (Ingredient Purchases section) */}
+      <Dialog open={supplierDetail !== null} onOpenChange={(open) => !open && setSupplierDetail(null)}>
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              {supplierDetail && <SupplierLogo supplier={supplierDetail.supplier} />}
+              {supplierDetail?.supplier}
+            </DialogTitle>
+            <DialogDescription>
+              {supplierDetail?.count} purchase{supplierDetail?.count === 1 ? "" : "s"} ·{" "}
+              {formatRM(supplierDetail?.amount ?? 0)} total in the selected range
+            </DialogDescription>
+          </DialogHeader>
+          {supplierDetail && supplierDetail.purchases.length > 0 ? (
+            <div className="max-h-[60vh] overflow-y-auto rounded-md border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Date</TableHead>
+                    <TableHead>What</TableHead>
+                    <TableHead className="text-right">Amount (RM)</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {[...supplierDetail.purchases]
+                    .sort((a, b) => b.expense_date.localeCompare(a.expense_date))
+                    .map((p) => (
+                      <TableRow key={p.id}>
+                        <TableCell className="whitespace-nowrap">{p.expense_date}</TableCell>
+                        <TableCell className="max-w-[300px] truncate" title={p.description ?? ""}>
+                          {p.description ?? "Ingredient purchase"}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {formatRM(Number(p.amount))}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                </TableBody>
+              </Table>
+              <div className="flex items-center justify-between border-t bg-muted/50 px-3 py-2 text-sm">
+                <span className="text-muted-foreground">
+                  {supplierDetail.count} purchase{supplierDetail.count === 1 ? "" : "s"} ·
+                  average {formatRM(supplierDetail.amount / supplierDetail.count)}
+                </span>
+                <span className="font-semibold tabular-nums text-orange-600 dark:text-orange-400">
+                  Total {formatRM(supplierDetail.amount)}
+                </span>
+              </div>
+            </div>
+          ) : (
+            <p className="py-8 text-center text-sm text-muted-foreground">
+              No purchases recorded for this supplier.
+            </p>
+          )}
         </DialogContent>
       </Dialog>
     </div>
