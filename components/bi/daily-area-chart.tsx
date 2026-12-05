@@ -1,0 +1,116 @@
+'use client'
+
+import { TrendingDownIcon, TrendingUpIcon } from 'lucide-react'
+import { Area, AreaChart, CartesianGrid, XAxis } from 'recharts'
+
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from '@/components/ui/chart'
+
+export type DailyAreaPoint = { label: string; value: number }
+
+const chartConfig = {
+  value: {
+    label: 'Amount',
+    color: 'var(--chart-1)',
+  },
+} satisfies ChartConfig
+
+// Daily area chart with gradient fill, following the shadcn
+// "Area Chart - Gradient" example: single series, linear type, gradient
+// fill fading to transparent, dashed grid, hover tooltip, and a footer
+// line summarising the trend vs the previous window.
+export function DailyAreaChart({
+  points,
+  valueLabel = 'Amount',
+  formatValue,
+  windowLabel = 'Last 30 days',
+  height = 200,
+  className,
+}: {
+  points: DailyAreaPoint[]
+  valueLabel?: string
+  formatValue?: (v: number) => string
+  windowLabel?: string
+  height?: number
+  className?: string
+}) {
+  if (points.length < 2) return null
+  const fmt = formatValue ?? ((v: number) => v.toFixed(2))
+
+  // trend: last 7 days vs the 7 days before that (when the window is
+  // long enough), otherwise vs the first value in the window
+  const recent = points.slice(-7).reduce((s, p) => s + p.value, 0)
+  const prior = points.length >= 14
+    ? points.slice(-14, -7).reduce((s, p) => s + p.value, 0)
+    : null
+  const changePct =
+    prior != null && prior > 0 ? ((recent - prior) / prior) * 100 : null
+  const total = points.reduce((s, p) => s + p.value, 0)
+
+  return (
+    <ChartContainer config={chartConfig} className={className} style={{ height }}>
+      <AreaChart
+        accessibilityLayer
+        data={points}
+        margin={{ left: 12, right: 12, top: 8 }}
+      >
+        <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--border)" />
+        <XAxis
+          dataKey="label"
+          tickLine={false}
+          axisLine={false}
+          tickMargin={8}
+          minTickGap={24}
+          tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }}
+        />
+        <ChartTooltip
+          cursor={{ stroke: 'var(--muted-foreground)', strokeDasharray: '3 3' }}
+          content={<ChartTooltipContent indicator="dot" hideLabel />}
+        />
+        <defs>
+          <linearGradient id="dailyAreaFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="5%" stopColor="var(--color-value)" stopOpacity={0.8} />
+            <stop offset="95%" stopColor="var(--color-value)" stopOpacity={0.1} />
+          </linearGradient>
+        </defs>
+        <Area
+          dataKey="value"
+          name={valueLabel}
+          type="natural"
+          fill="url(#dailyAreaFill)"
+          fillOpacity={0.4}
+          stroke="var(--color-value)"
+          strokeWidth={2}
+          isAnimationActive
+        />
+      </AreaChart>
+      {/* trend footer like the shadcn example: up/down vs prior week + total */}
+      <div className="flex w-full items-start gap-2 pt-2 text-sm">
+        <div className="grid gap-2">
+          <div className="flex items-center gap-2 leading-none font-medium">
+            {changePct !== null ? (
+              <>
+                {changePct >= 0 ? 'Trending up' : 'Trending down'} by{' '}
+                {Math.abs(changePct).toFixed(1)}% vs prior week
+                {changePct >= 0 ? (
+                  <TrendingUpIcon className="h-4 w-4" />
+                ) : (
+                  <TrendingDownIcon className="h-4 w-4" />
+                )}
+              </>
+            ) : (
+              <>Total {fmt(total)}</>
+            )}
+          </div>
+          <div className="flex items-center gap-2 leading-none text-muted-foreground">
+            {windowLabel} · total {fmt(total)}
+          </div>
+        </div>
+      </div>
+    </ChartContainer>
+  )
+}

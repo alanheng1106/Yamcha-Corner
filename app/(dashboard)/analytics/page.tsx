@@ -25,6 +25,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { HourlyBarChart } from '@/components/bi/hourly-bar-chart'
+import { DailyAreaChart } from '@/components/bi/daily-area-chart'
 import { AreaChart } from '@/components/bi/area-chart'
 import { fetchBi } from '@/lib/bi'
 
@@ -440,11 +441,13 @@ function ProfitSection({
         </CardHeader>
         <CardContent>
           {daily.length >= 2 ? (
-            <AreaChart
+            <DailyAreaChart
               points={daily.map((d) => ({
                 label: d.period.slice(5),
                 value: d.revenue,
               }))}
+              valueLabel="Revenue"
+              formatValue={(v) => myr(v)}
             />
           ) : (
             <p className="py-8 text-center text-sm text-muted-foreground">
