@@ -1314,8 +1314,8 @@ function PieBreakdown({
   }
 
   return (
-    <ChartContainer config={config} className="mx-auto aspect-square max-h-72" style={{ height: 272 }}>
-      <RechartsPieChart margin={{ top: 24, bottom: 24, left: 8, right: 8 }}>
+    <ChartContainer config={config} className="mx-auto aspect-square max-h-80" style={{ height: 320 }}>
+      <RechartsPieChart margin={{ top: 36, bottom: 44, left: 8, right: 8 }}>
         <ChartTooltip
           content={
             <ChartTooltipContent
@@ -1334,16 +1334,17 @@ function PieBreakdown({
         />
         {/* startAngle 90 / endAngle 450 = a full circle beginning and
             ending at 12 o'clock, like the example's endAngle: 270; the
-            reveal animation sweeps the slices open clockwise from the top */}
+            reveal animation sweeps the slices open clockwise from the top.
+            cy sits below center so the top labels clear the card title. */}
         <Pie
           data={data}
           dataKey="amount"
           nameKey="category"
           cx="50%"
-          cy="50%"
+          cy="56%"
           startAngle={90}
           endAngle={-270}
-          outerRadius="68%"
+          outerRadius="74%"
           paddingAngle={1}
           strokeWidth={2}
           label={renderSliceLabel}
