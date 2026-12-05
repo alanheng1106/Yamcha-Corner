@@ -158,6 +158,36 @@ function supplierFromDescription(description: string | null): string {
   return match ? match[1].trim() : description;
 }
 
+// Supplier logos (public/suppliers/*.png); keyword match on the supplier
+// name falls back to the generic truck icon when no logo matches.
+const SUPPLIER_LOGOS: { keyword: RegExp; src: string }[] = [
+  { keyword: /fresh farm|poultry/i, src: "/suppliers/farm-fresh.png" },
+  { keyword: /spice|flour/i, src: "/suppliers/flour-spice.png" },
+  { keyword: /cold storage|beef|fish/i, src: "/suppliers/cold-storage.png" },
+  { keyword: /green valley|veg/i, src: "/suppliers/green-valley.png" },
+  { keyword: /fast food|pack/i, src: "/suppliers/fast-food-pack.png" },
+  { keyword: /mamak|beverage/i, src: "/suppliers/mamak-beverages.png" },
+];
+
+function SupplierLogo({ supplier }: { supplier: string }) {
+  const logo = SUPPLIER_LOGOS.find((l) => l.keyword.test(supplier));
+  if (!logo) {
+    return (
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300">
+        <TruckIcon className="size-4" />
+      </span>
+    );
+  }
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- static local PNG, Image would need width/height for every logo
+    <img
+      src={logo.src}
+      alt={`${supplier} logo`}
+      className="size-9 shrink-0 rounded-md bg-white object-contain ring-1 ring-foreground/10"
+    />
+  );
+}
+
 function monthStart(year: number, monthIndex: number): string {
   return [year, String(monthIndex + 1).padStart(2, "0"), "01"].join("-");
 }
@@ -415,6 +445,13 @@ export default function ExpensesPage() {
       .map(([day, amount]) => ({ label: day.slice(5), value: amount }))
       .sort((a, b) => a.label.localeCompare(b.label));
 
+    // budget analysis: needs = unavoidable running costs (rent, salary,
+    // utilities); wants = discretionary spending (marketing, other)
+    const needs = operating
+      .filter((r) => r.category === "rent" || r.category === "salary" || r.category === "utilities")
+      .reduce((sum, r) => sum + Number(r.amount), 0);
+    const wants = total - needs;
+
     return {
       inRange,
       operating,
@@ -427,8 +464,63 @@ export default function ExpensesPage() {
       topCategory,
       breakdown,
       dailyTrend,
+      needs,
+      wants,
     };
   }, [records, fromDate, toDate]);
+
+  // ---- profit (same formula as the BI API: revenue - COGS - operating
+  // expenses; ingredient purchases are COGS, counted via sales_items) ----
+
+  const [sales, setSales] = useState<{ revenue: number; cogs: number } | null>(null);
+  const [salesError, setSalesError] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    const client = createClient();
+    let query = client
+      .from("sales_transactions")
+      .select("transaction_time, sales_items(quantity, unit_price, unit_cost)");
+    if (fromDate) query = query.gte("transaction_time", `${fromDate}T00:00:00`);
+    if (toDate) query = query.lte("transaction_time", `${toDate}T23:59:59`);
+    void query.then(({ data, error }) => {
+      if (cancelled) return;
+      if (error) {
+        setSalesError(error.message);
+        return;
+      }
+      let revenue = 0;
+      let cogs = 0;
+      // database.types.ts doesn't model the sales_transactions ->
+      // sales_items FK, so the embedded rows come back untyped
+      for (const tx of (data ?? []) as unknown as {
+        sales_items: { quantity: number; unit_price: number; unit_cost: number }[] | null;
+      }[]) {
+        for (const item of tx.sales_items ?? []) {
+          revenue += Number(item.quantity) * Number(item.unit_price);
+          cogs += Number(item.quantity) * Number(item.unit_cost);
+        }
+      }
+      setSalesError(null);
+      setSales({ revenue, cogs });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [fromDate, toDate]);
+
+  const profit = useMemo(() => {
+    if (!sales) return null;
+    const gross = sales.revenue - sales.cogs;
+    const net = gross - stats.total;
+    return {
+      revenue: sales.revenue,
+      cogs: sales.cogs,
+      gross,
+      operating: stats.total,
+      net,
+      margin: sales.revenue > 0 ? (net / sales.revenue) * 100 : null,
+    };
+  }, [sales, stats.total]);
 
   // ---- recurring generation (owner) ----
 
@@ -671,8 +763,8 @@ export default function ExpensesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Expenses"
-        description="Track operating expenses, category breakdown, and monthly recurring costs."
+        title="Expenses & Profit"
+        description="Track operating expenses, ingredient purchases, profit, and budget needs."
       >
         {isOwner && (
           <Button onClick={() => openExpenseDialog("new")}>
@@ -794,6 +886,168 @@ export default function ExpensesPage() {
         </Card>
       </div>
 
+      {/* Profit breakdown — same formula as the BI API:
+          net profit = revenue - COGS - operating expenses */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <TrendingUpIcon className="size-4 text-muted-foreground" />
+            Profit Statistics
+          </CardTitle>
+          <CardDescription>
+            Waterfall from sales to net profit for the selected range. Ingredient
+            purchases are not subtracted here — they are already the COGS line.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {!sales && !loading && salesError ? (
+            <p className="py-4 text-sm text-muted-foreground">
+              Sales data unavailable: {salesError}
+            </p>
+          ) : !sales && !loading ? (
+            <p className="py-4 text-sm text-muted-foreground">
+              No sales in the selected range.
+            </p>
+          ) : !sales ? (
+            <Skeleton className="h-24 w-full" />
+          ) : (
+            <div className="space-y-3">
+              <ProfitBar
+                label="Revenue"
+                hint="total sales in range"
+                value={profit?.revenue ?? 0}
+                max={profit?.revenue ?? 0}
+                className="bg-sky-500"
+              />
+              <ProfitBar
+                label="COGS"
+                hint="ingredient cost of goods sold"
+                value={profit?.cogs ?? 0}
+                max={profit?.revenue ?? 0}
+                className="bg-orange-500"
+                negative
+              />
+              <ProfitBar
+                label="Gross Profit"
+                hint="revenue - COGS"
+                value={profit?.gross ?? 0}
+                max={profit?.revenue ?? 0}
+                className="bg-teal-500"
+              />
+              <ProfitBar
+                label="Operating Expenses"
+                hint="rent, salary, utilities, marketing"
+                value={profit?.operating ?? 0}
+                max={profit?.revenue ?? 0}
+                className="bg-purple-500"
+                negative
+              />
+              <div className="border-t pt-3">
+                <div className="flex items-baseline justify-between">
+                  <div>
+                    <p className="text-sm font-medium">Net Profit</p>
+                    <p className="text-xs text-muted-foreground">gross profit - operating expenses</p>
+                  </div>
+                  <div className="text-right">
+                    <p
+                      className={`text-2xl font-semibold tabular-nums ${
+                        (profit?.net ?? 0) >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"
+                      }`}
+                    >
+                      {formatRM(profit?.net ?? 0)}
+                    </p>
+                    {profit?.margin !== null && profit?.margin !== undefined && (
+                      <p className="text-xs text-muted-foreground">
+                        {(profit.margin >= 0 ? "" : "") + profit.margin.toFixed(1)}% margin
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Budget analysis: needs (unavoidable) vs wants (discretionary) */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <WalletIcon className="size-4 text-muted-foreground" />
+            Budget Analysis
+          </CardTitle>
+          <CardDescription>
+            Needs are unavoidable running costs (rent, salary, utilities); wants are
+            discretionary (marketing, other). A lean budget keeps wants below ~10% of
+            total operating spend.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <Skeleton className="h-24 w-full" />
+          ) : stats.total === 0 ? (
+            <p className="py-4 text-sm text-muted-foreground">
+              No operating expenses in the selected range.
+            </p>
+          ) : (
+            <div className="space-y-4">
+              <div className="flex h-3 overflow-hidden rounded-full bg-muted">
+                <div
+                  className="h-full bg-emerald-500"
+                  style={{ width: `${(stats.needs / stats.total) * 100}%` }}
+                  title={`Needs ${formatRM(stats.needs)}`}
+                />
+                <div
+                  className="h-full bg-pink-500"
+                  style={{ width: `${(stats.wants / stats.total) * 100}%` }}
+                  title={`Wants ${formatRM(stats.wants)}`}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <div className="flex items-center gap-2 text-sm font-medium">
+                    <span className="size-2.5 rounded-full bg-emerald-500" />
+                    Needs
+                  </div>
+                  <p className="mt-1 text-xl font-semibold tabular-nums">
+                    {formatRM(stats.needs)}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {((stats.needs / stats.total) * 100).toFixed(1)}% of operating spend · rent, salary, utilities
+                  </p>
+                </div>
+                <div>
+                  <div className="flex items-center gap-2 text-sm font-medium">
+                    <span className="size-2.5 rounded-full bg-pink-500" />
+                    Wants
+                  </div>
+                  <p className="mt-1 text-xl font-semibold tabular-nums">
+                    {formatRM(stats.wants)}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {((stats.wants / stats.total) * 100).toFixed(1)}% of operating spend · marketing, other
+                  </p>
+                </div>
+              </div>
+              {profit && stats.total > 0 && (
+                <div className="flex items-center justify-between rounded-lg border bg-muted/20 px-3 py-2 text-sm">
+                  <span className="text-muted-foreground">
+                    Cost coverage: revenue covers operating spend
+                  </span>
+                  <span
+                    className={`font-medium tabular-nums ${
+                      profit.revenue >= stats.total ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"
+                    }`}
+                  >
+                    {profit.revenue > 0 ? `${((stats.total / profit.revenue) * 100).toFixed(0)}%` : "—"}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       {/* Table */}
       {loading ? (
         <TableSkeleton columns={5} />
@@ -904,9 +1158,7 @@ export default function ExpensesPage() {
                   className="flex items-center justify-between gap-3 rounded-lg border bg-muted/20 px-3 py-2.5"
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300">
-                      <TruckIcon className="size-4" />
-                    </span>
+                    <SupplierLogo supplier={s.supplier} />
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">{s.supplier}</p>
                       <p className="text-xs text-muted-foreground">
@@ -1239,6 +1491,42 @@ function PieBreakdown({
         <ChartLegend content={<ChartLegendContent nameKey="category" />} />
       </RechartsPieChart>
     </ChartContainer>
+  );
+}
+
+// One line of the profit waterfall: label + RM value + share bar relative
+// to revenue. Deduction lines (COGS, operating) are tinted destructive.
+function ProfitBar({
+  label,
+  hint,
+  value,
+  max,
+  className,
+  negative = false,
+}: {
+  label: string;
+  hint: string;
+  value: number;
+  max: number;
+  className: string;
+  negative?: boolean;
+}) {
+  const pct = max > 0 ? Math.min((value / max) * 100, 100) : 0;
+  return (
+    <div className="space-y-1">
+      <div className="flex items-baseline justify-between text-sm">
+        <span className="font-medium">
+          {label}
+          <span className="ml-2 text-xs font-normal text-muted-foreground">{hint}</span>
+        </span>
+        <span className={`tabular-nums ${negative ? "text-destructive" : ""}`}>
+          {formatRM(value)}
+        </span>
+      </div>
+      <div className="h-2 overflow-hidden rounded-full bg-muted">
+        <div className={`h-full rounded-full ${className}`} style={{ width: `${Math.max(pct, 1)}%` }} />
+      </div>
+    </div>
   );
 }
 
