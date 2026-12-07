@@ -20,6 +20,7 @@ const LABELS: Record<string, string> = {
   recipes: 'Recipes',
   inventory: 'Inventory',
   waste: 'Food Waste',
+  purchasing: 'Purchasing',
   'waste-prediction': 'Waste Prediction',
   sales: 'Sales',
   analytics: 'Analytics',

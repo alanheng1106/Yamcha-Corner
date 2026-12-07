@@ -8,6 +8,7 @@ import {
   ChartPieIcon,
   SparklesIcon,
   BookOpenIcon,
+  ShoppingCartIcon,
   BoxesIcon,
   Trash2Icon,
   WalletIcon,
@@ -43,6 +44,7 @@ const OPERATIONS_ITEMS = [
   { title: 'Recipes', href: '/recipes', icon: BookOpenIcon },
   { title: 'Inventory', href: '/inventory', icon: BoxesIcon },
   { title: 'Food Waste', href: '/waste', icon: Trash2Icon },
+  { title: 'Purchasing', href: '/purchasing', icon: ShoppingCartIcon },
   { title: 'Expenses', href: '/expenses', icon: WalletIcon },
 ]
 

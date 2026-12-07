@@ -35,6 +35,14 @@ export type ExpenseCategory =
   | 'marketing'
   | 'other'
 export type ChatRole = 'user' | 'assistant'
+export type PurchaseStatus =
+  | 'draft'
+  | 'approved'
+  | 'sent'
+  | 'delivered'
+  | 'rejected'
+  | 'cancelled'
+export type UrgencyLevel = 'critical' | 'soon' | 'normal'
 
 type TableSchema<Row, Insert, Update, Relationships> = {
   Row: Row
@@ -611,6 +619,116 @@ export interface Database {
           },
         ]
       >
+      purchase_orders: TableSchema<
+        {
+          id: string
+          supplier_id: string
+          branch_id: string
+          status: PurchaseStatus
+          total_cost: number
+          message_text: string | null
+          generated_reason: string | null
+          created_by: string | null
+          created_at: string
+          approved_at: string | null
+          sent_at: string | null
+          delivered_at: string | null
+        },
+        {
+          id?: string
+          supplier_id: string
+          branch_id: string
+          status?: PurchaseStatus
+          total_cost?: number
+          message_text?: string | null
+          generated_reason?: string | null
+          created_by?: string | null
+          created_at?: string
+          approved_at?: string | null
+          sent_at?: string | null
+          delivered_at?: string | null
+        },
+        {
+          id?: string
+          supplier_id?: string
+          branch_id?: string
+          status?: PurchaseStatus
+          total_cost?: number
+          message_text?: string | null
+          generated_reason?: string | null
+          created_by?: string | null
+          approved_at?: string | null
+          sent_at?: string | null
+          delivered_at?: string | null
+        },
+        [
+          {
+            foreignKeyName: 'purchase_orders_supplier_id_fkey'
+            columns: ['supplier_id']
+            isOneToOne: false
+            referencedRelation: 'suppliers'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'purchase_orders_branch_id_fkey'
+            columns: ['branch_id']
+            isOneToOne: false
+            referencedRelation: 'branches'
+            referencedColumns: ['id']
+          },
+        ]
+      >
+      purchase_order_items: TableSchema<
+        {
+          id: string
+          order_id: string
+          ingredient_id: string
+          quantity: number
+          unit: string
+          unit_cost: number
+          urgency: UrgencyLevel
+          price_increased: boolean
+          reason: string
+        },
+        {
+          id?: string
+          order_id: string
+          ingredient_id: string
+          quantity: number
+          unit?: string
+          unit_cost?: number
+          urgency?: UrgencyLevel
+          price_increased?: boolean
+          reason: string
+        },
+        {
+          id?: string
+          order_id?: string
+          ingredient_id?: string
+          quantity?: number
+          unit?: string
+          unit_cost?: number
+          urgency?: UrgencyLevel
+          price_increased?: boolean
+          reason?: string
+        },
+        [
+          {
+            foreignKeyName: 'purchase_order_items_order_id_fkey'
+            columns: ['order_id']
+            isOneToOne: false
+            referencedRelation: 'purchase_orders'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'purchase_order_items_ingredient_id_fkey'
+            columns: ['ingredient_id']
+            isOneToOne: false
+            referencedRelation: 'ingredients'
+            referencedColumns: ['id']
+          },
+        ]
+      >
     }
     Views: Record<string, never>
     Functions: {
@@ -629,6 +747,12 @@ export interface Database {
           p_branch_id: string
           p_quantity: number
           p_note?: string
+        }
+        Returns: number
+      }
+      receive_purchase_order: {
+        Args: {
+          p_order_id: string
         }
         Returns: number
       }
