@@ -1418,8 +1418,8 @@ export default function ExpensesPage() {
 }
 
 // Pie chart following the shadcn pie-label example: one slice per
-// category, value labels on the slices, hover tooltip, colors driven by
-// the chart CSS vars so it adapts to dark mode.
+// category, RM-formatted labels on the slices, hover tooltip, and a
+// blue slice palette (distinct from the neutral default chart vars).
 function PieBreakdown({
   breakdown,
   total,
@@ -1427,14 +1427,15 @@ function PieBreakdown({
   breakdown: { category: string; amount: number; share: number }[];
   total: number;
 }) {
-  const CHART_VARS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
+  // Blue ramp so slices stay distinguishable in light and dark mode.
+  const BLUE_COLORS = ["#2563eb", "#3b82f6", "#60a5fa", "#93c5fd", "#bfdbfe"];
 
   const config = Object.fromEntries(
     breakdown.map((b, i) => [
       b.category,
       {
         label: CATEGORY_LABEL[b.category] ?? b.category,
-        color: CHART_VARS[i % CHART_VARS.length],
+        color: BLUE_COLORS[i % BLUE_COLORS.length],
       },
     ])
   ) satisfies ChartConfig;
@@ -1442,13 +1443,20 @@ function PieBreakdown({
   const data = breakdown.map((b) => ({
     category: b.category,
     amount: b.amount,
-    fill: `var(--color-${b.category})`,
+    fill: BLUE_COLORS[breakdown.indexOf(b) % BLUE_COLORS.length],
   }));
+
+  // Round the slice labels to whole ringgit so they fit on the slices
+  // (the raw amounts run to 8+ decimals).
+  function renderLabel(props: { value?: number | string }) {
+    const amount = Number(props.value ?? 0);
+    return `RM ${Math.round(amount).toLocaleString("en-MY")}`;
+  }
 
   return (
     <ChartContainer
       config={config}
-      className="mx-auto aspect-square max-h-[250px] pb-0 [&_.recharts-pie-label-text]:fill-foreground"
+      className="mx-auto aspect-square max-h-[420px] pb-0 [&_.recharts-pie-label-text]:fill-foreground"
     >
       <RechartsPieChart>
         <ChartTooltip
@@ -1469,7 +1477,13 @@ function PieBreakdown({
             />
           }
         />
-        <Pie data={data} dataKey="amount" label nameKey="category" />
+        <Pie
+          data={data}
+          dataKey="amount"
+          label={renderLabel}
+          nameKey="category"
+          outerRadius="80%"
+        />
       </RechartsPieChart>
     </ChartContainer>
   );
