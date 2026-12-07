@@ -849,7 +849,7 @@ export default function ExpensesPage() {
       </div>
 
       {/* Category pie chart + daily trend (same date range filter) */}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid items-stretch gap-4 lg:grid-cols-2">
         <Card className="flex flex-col">
           <CardHeader className="items-center pb-0">
             <CardTitle>Breakdown by Category</CardTitle>
@@ -878,12 +878,12 @@ export default function ExpensesPage() {
           </CardFooter>
         </Card>
 
-        <Card>
-          <CardHeader>
+        <Card className="flex flex-col">
+          <CardHeader className="items-center pb-0">
             <CardTitle>Daily Expenses (Last 30 Days)</CardTitle>
             <CardDescription>Operating + ingredient purchases, per day</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex-1 pb-0">
             {loading ? (
               <Skeleton className="h-52 w-full" />
             ) : stats.dailyBars.length < 2 ? (
@@ -1458,7 +1458,7 @@ function PieBreakdown({
       config={config}
       className="mx-auto aspect-square max-h-[420px] pb-0 [&_.recharts-pie-label-text]:fill-foreground"
     >
-      <RechartsPieChart>
+      <RechartsPieChart margin={{ top: 24, bottom: 24, left: 24, right: 24 }}>
         <ChartTooltip
           content={
             <ChartTooltipContent
@@ -1477,12 +1477,14 @@ function PieBreakdown({
             />
           }
         />
+        {/* 65% radius + margins keep the RM labels inside the container
+            (at 80% they clipped against the edges and got cut off). */}
         <Pie
           data={data}
           dataKey="amount"
           label={renderLabel}
           nameKey="category"
-          outerRadius="80%"
+          outerRadius="65%"
         />
       </RechartsPieChart>
     </ChartContainer>
