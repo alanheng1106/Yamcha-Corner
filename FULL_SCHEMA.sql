@@ -708,6 +708,7 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
 
+drop trigger if exists profiles_set_updated_at on public.profiles;
 drop function if exists public.set_updated_at();
 create or replace function public.set_updated_at()
 returns trigger
@@ -1035,6 +1036,7 @@ create policy "chat_messages: via own conversation"
   );
 
 -- updated_at is bumped by the client on every new message.
+drop trigger if exists chat_messages_touch_conversation on public.chat_messages;
 drop function if exists public.touch_conversation();
 create or replace function public.touch_conversation()
 returns trigger
