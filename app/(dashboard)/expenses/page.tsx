@@ -21,11 +21,9 @@ import {
 } from 'lucide-react'
 import { createClient } from "@/lib/supabase/client";
 import type { Database } from "@/lib/supabase/database.types";
-import { Cell, Pie, PieChart as RechartsPieChart } from "recharts";
+import { Pie, PieChart as RechartsPieChart } from "recharts";
 import {
   ChartContainer,
-  ChartLegend,
-  ChartLegendContent,
   ChartTooltip,
   ChartTooltipContent,
   type ChartConfig,
@@ -50,7 +48,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog,
@@ -125,17 +123,6 @@ const CATEGORY_BADGE: Record<string, string> = {
   ingredients: "bg-orange-100 text-orange-800",
   marketing: "bg-pink-100 text-pink-800",
   other: "bg-zinc-100 text-zinc-800",
-};
-
-// Chart colors per category (tailwind palette hexes; recharts needs
-// concrete colors, not var() classes like the bar version used).
-const CATEGORY_COLORS: Record<string, string> = {
-  rent: "#a855f7",
-  salary: "#3b82f6",
-  utilities: "#f59e0b",
-  ingredients: "#f97316",
-  marketing: "#ec4899",
-  other: "#71717a",
 };
 
 // One icon per category, shown in badges, the pie legend, and the
@@ -863,11 +850,14 @@ export default function ExpensesPage() {
 
       {/* Category pie chart + daily trend (same date range filter) */}
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
+        <Card className="flex flex-col">
+          <CardHeader className="items-center pb-0">
             <CardTitle>Breakdown by Category</CardTitle>
+            <CardDescription>
+              {toDate ?? "present"} · from {fromDate}
+            </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex-1 pb-0">
             {loading ? (
               <Skeleton className="h-52 w-full" />
             ) : stats.breakdown.length === 0 ? (
@@ -878,6 +868,14 @@ export default function ExpensesPage() {
               <PieBreakdown breakdown={stats.breakdown} total={stats.total} />
             )}
           </CardContent>
+          <CardFooter className="flex-col gap-1.5 text-sm">
+            <div className="flex items-center gap-2 leading-none font-medium">
+              {formatRM(stats.total)} total spend
+            </div>
+            <div className="leading-none text-muted-foreground">
+              {stats.count} expenses in the selected range
+            </div>
+          </CardFooter>
         </Card>
 
         <Card>
@@ -1419,16 +1417,9 @@ export default function ExpensesPage() {
   );
 }
 
-// Pie chart over the shadcn chart component (Recharts): one slice per
-// category, colors matching the category badges, legend + hover tooltip
-// showing RM amount and % share.
-// Pie chart designed after the amCharts 5 "Animated Pie Chart" example
-// (https://docs.amcharts.com/v5/charts/percent-charts/pie-chart/):
-// a full pie that starts and ends at 12 o'clock (endAngle 270 in the
-// amCharts code), a sweep-open entrance animation, one-decimal
-// percentage labels on every slice without hovering, and keyboard
-// focusability via the SVG title. Rebuilt on the project's recharts
-// wrapper instead of adding amCharts as a new dependency.
+// Pie chart following the shadcn pie-label example: one slice per
+// category, value labels on the slices, hover tooltip, colors driven by
+// the chart CSS vars so it adapts to dark mode.
 function PieBreakdown({
   breakdown,
   total,
@@ -1436,13 +1427,14 @@ function PieBreakdown({
   breakdown: { category: string; amount: number; share: number }[];
   total: number;
 }) {
+  const CHART_VARS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
+
   const config = Object.fromEntries(
-    breakdown.map((b) => [
+    breakdown.map((b, i) => [
       b.category,
       {
         label: CATEGORY_LABEL[b.category] ?? b.category,
-        color: CATEGORY_COLORS[b.category] ?? "#71717a",
-        icon: CATEGORY_ICONS[b.category] ?? PackageIcon,
+        color: CHART_VARS[i % CHART_VARS.length],
       },
     ])
   ) satisfies ChartConfig;
@@ -1450,72 +1442,24 @@ function PieBreakdown({
   const data = breakdown.map((b) => ({
     category: b.category,
     amount: b.amount,
-    pct: b.share,
-    fill: CATEGORY_COLORS[b.category] ?? "#71717a",
+    fill: `var(--color-${b.category})`,
   }));
 
-  // amCharts-style labels: "{category} N.N%" placed outside the rim along
-  // the slice's mid-angle. Labels near the top and bottom of the circle
-  // get spread vertically so adjacent slices can't overlap or clip
-  // (Rent's mid-angle points at 12 o'clock, where a plain radial label
-  // flies off the container — that's what clipped it before).
-  function renderSliceLabel(props: {
-    cx?: number;
-    cy?: number;
-    midAngle?: number;
-    innerRadius?: number;
-    outerRadius?: number;
-    percent?: number;
-    index?: number;
-    payload?: { pct: number; category: string };
-  }) {
-    const RADIAN = Math.PI / 180;
-    const cx = props.cx ?? 0;
-    const cy = props.cy ?? 0;
-    const midAngle = props.midAngle ?? 0;
-    const outerRadius = props.outerRadius ?? 80;
-    const share = props.payload?.pct ?? 0;
-    const index = props.index ?? 0;
-    const label =
-      CATEGORY_LABEL[props.payload?.category ?? ""] ?? props.payload?.category ?? "";
-    const radius = outerRadius + 18;
-
-    // normalise the amCharts-style sweep (from 12 o'clock clockwise)
-    // to a 0-360 bearing where 0 = top
-    const bearing = ((90 - midAngle) % 360 + 360) % 360;
-    const x = cx + radius * Math.sin(bearing * RADIAN);
-    const y = cy - radius * Math.cos(bearing * RADIAN);
-
-    // vertical spread for labels crowding the top or bottom of the
-    // circle: stack them by slice order instead of sharing a y
-    const nearPole = bearing < 40 || bearing > 320 || (bearing > 140 && bearing < 220);
-    const spread = nearPole ? (index % 2 === 0 ? -7 : 7) : 0;
-    const textY = y + spread;
-
-    return (
-      <text
-        x={x}
-        y={textY}
-        fill="var(--foreground)"
-        textAnchor={x > cx ? "start" : "end"}
-        dominantBaseline="central"
-        className="select-none text-[10px] font-medium"
-      >
-        {`${label} ${share.toFixed(1)}%`}
-      </text>
-    );
-  }
-
   return (
-    <ChartContainer config={config} className="mx-auto aspect-square max-h-80" style={{ height: 320 }}>
-      <RechartsPieChart margin={{ top: 36, bottom: 44, left: 8, right: 8 }}>
+    <ChartContainer
+      config={config}
+      className="mx-auto aspect-square max-h-[250px] pb-0 [&_.recharts-pie-label-text]:fill-foreground"
+    >
+      <RechartsPieChart>
         <ChartTooltip
           content={
             <ChartTooltipContent
               hideLabel
               formatter={(value, name) => (
                 <div className="flex w-full items-center justify-between gap-4">
-                  <span className="text-muted-foreground">{config[name as string]?.label ?? name}</span>
+                  <span className="text-muted-foreground">
+                    {config[name as string]?.label ?? name}
+                  </span>
                   <span className="font-medium tabular-nums">
                     {formatRM(Number(value))} ·{" "}
                     {total > 0 ? ((Number(value) / total) * 100).toFixed(1) : "0.0"}%
@@ -1525,33 +1469,7 @@ function PieBreakdown({
             />
           }
         />
-        {/* startAngle 90 / endAngle 450 = a full circle beginning and
-            ending at 12 o'clock, like the example's endAngle: 270; the
-            reveal animation sweeps the slices open clockwise from the top.
-            cy sits below center so the top labels clear the card title. */}
-        <Pie
-          data={data}
-          dataKey="amount"
-          nameKey="category"
-          cx="50%"
-          cy="56%"
-          startAngle={90}
-          endAngle={-270}
-          outerRadius="74%"
-          paddingAngle={1}
-          strokeWidth={2}
-          label={renderSliceLabel}
-          labelLine={false}
-          isAnimationActive
-          animationBegin={100}
-          animationDuration={1000}
-          animationEasing="ease-out"
-        >
-          {data.map((entry) => (
-            <Cell key={entry.category} fill={entry.fill} />
-          ))}
-        </Pie>
-        <ChartLegend content={<ChartLegendContent nameKey="category" />} />
+        <Pie data={data} dataKey="amount" label nameKey="category" />
       </RechartsPieChart>
     </ChartContainer>
   );
