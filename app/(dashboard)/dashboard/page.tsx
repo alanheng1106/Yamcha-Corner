@@ -1,6 +1,7 @@
 import { Suspense } from 'react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getCurrentUser } from '@/lib/auth'
+import { getDictionary } from '@/lib/i18n/server'
 import { DashboardCards, DashboardCardsSkeleton } from './dashboard-cards'
 import {
   ChartCardSkeleton,
@@ -58,14 +59,15 @@ export default function Page() {
 
 async function WelcomeHeading() {
   const user = await getCurrentUser()
+  const { t } = await getDictionary()
 
   return (
     <>
       <h2 className="text-2xl font-semibold tracking-tight">
-        Welcome back, {user.displayName.split(' ')[0]}
+        {t('dashboard.welcome')}, {user.displayName.split(' ')[0]}
       </h2>
       <p className="text-sm text-muted-foreground">
-        Here&apos;s what&apos;s happening at the corner today.
+        {t('dashboard.subtitle')}
       </p>
     </>
   )

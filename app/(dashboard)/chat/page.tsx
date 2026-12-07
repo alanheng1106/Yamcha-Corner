@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { PlusIcon, Trash2Icon } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
+import { ms as msLocale } from 'date-fns/locale'
 import { toast } from 'sonner'
 import { cn } from 'cn'
 import { createClient } from '@/lib/supabase/client'
@@ -12,6 +13,7 @@ import { PageHeader } from '@/components/page-header'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useLanguage } from '@/components/i18n/language-provider'
 
 // Full-page chat: conversation history on the left (loaded straight from
 // Supabase, RLS-scoped to the signed-in user) and the shared ChatPanel
@@ -22,6 +24,7 @@ export default function ChatPage() {
     null
   )
   const supabase = useRef(createClient()).current
+  const { t, locale } = useLanguage()
   const chat = useChat({
     onConversationCreated: (conversation) => {
       setConversations((prev) => [conversation, ...(prev ?? [])])
@@ -35,12 +38,12 @@ export default function ChatPage() {
       .order('updated_at', { ascending: false })
       .limit(50)
     if (error) {
-      toast.error('Could not load chat history', { description: error.message })
+      toast.error(t('chat.couldNotLoadHistory'), { description: error.message })
       setConversations([])
       return
     }
     setConversations(data ?? [])
-  }, [supabase])
+  }, [supabase, t])
 
   useEffect(() => {
     void loadConversations()
@@ -52,21 +55,21 @@ export default function ChatPage() {
       .delete()
       .eq('id', id)
     if (error) {
-      toast.error('Could not delete conversation', { description: error.message })
+      toast.error(t('chat.couldNotDelete'), { description: error.message })
       return
     }
     setConversations((prev) => prev?.filter((c) => c.id !== id) ?? null)
     if (chat.conversationId === id) {
       chat.startNewConversation()
     }
-    toast.success('Conversation deleted')
+    toast.success(t('chat.conversationDeleted'))
   }
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PageHeader
-        title="Chat"
-        description="Ask about sales, forecasts, inventory, waste or expenses — the assistant pulls live numbers."
+        title={t('chat.title')}
+        description={t('chat.description')}
       />
       <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[280px_1fr]">
         <Card className="hidden min-h-0 lg:flex">
@@ -77,7 +80,7 @@ export default function ChatPage() {
               onClick={chat.startNewConversation}
             >
               <PlusIcon data-icon="inline-start" />
-              New chat
+              {t('chat.newChat')}
             </Button>
             <div className="min-h-0 flex-1 space-y-1 overflow-y-auto">
               {conversations === null && (
@@ -89,7 +92,7 @@ export default function ChatPage() {
               )}
               {conversations?.length === 0 && (
                 <p className="px-2 py-4 text-center text-xs text-muted-foreground">
-                  No conversations yet
+                  {t('chat.noConversations')}
                 </p>
               )}
               {conversations?.map((conversation) => (
@@ -110,6 +113,7 @@ export default function ChatPage() {
                     <span className="block text-[0.65rem] text-muted-foreground">
                       {formatDistanceToNow(new Date(conversation.updated_at), {
                         addSuffix: true,
+                        locale: locale === 'ms' ? msLocale : undefined,
                       })}
                     </span>
                   </button>
@@ -118,7 +122,7 @@ export default function ChatPage() {
                     size="icon-xs"
                     className="opacity-0 transition-opacity group-hover:opacity-100"
                     onClick={() => void deleteConversation(conversation.id)}
-                    aria-label={`Delete conversation "${conversation.title}"`}
+                    aria-label={`${t('chat.deleteConversation')} "${conversation.title}"`}
                   >
                     <Trash2Icon />
                   </Button>

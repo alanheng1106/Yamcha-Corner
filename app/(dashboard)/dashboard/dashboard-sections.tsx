@@ -19,6 +19,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { DailyAreaChart } from '@/components/bi/daily-area-chart'
 import { WasteTrendChart } from '@/components/bi/waste-daily-chart'
 import { createClient } from '@/lib/supabase/server'
+import { getDictionary } from '@/lib/i18n/server'
 
 // Five dashboard sections, all server-rendered with direct Supabase
 // queries (same pattern as DashboardCards) and the shared BI chart
@@ -65,6 +66,7 @@ function rm(value: number): string {
 
 export async function TodaySnapshot() {
   const supabase = await createClient()
+  const { t } = await getDictionary()
   const today = isoDay(new Date())
 
   const [{ data: sales }, { data: waste }] = await Promise.all([
@@ -91,27 +93,33 @@ export async function TodaySnapshot() {
 
   const stats = [
     {
-      title: 'Revenue today',
+      title: t('dashboard.revenueToday'),
       value: revenue > 0 ? rm(revenue) : '—',
       sub:
         transactions > 0
-          ? `${transactions} transaction${transactions === 1 ? '' : 's'}`
-          : 'No sales recorded yet today',
+          ? `${transactions} ${t(
+              transactions === 1
+                ? 'dashboard.transaction'
+                : 'dashboard.transactions'
+            )}`
+          : t('dashboard.noSalesToday'),
       icon: CoinsIcon,
     },
     {
-      title: 'Waste cost today',
+      title: t('dashboard.wasteCostToday'),
       value: wasteCost > 0 ? rm(wasteCost) : '—',
       sub:
         (waste?.length ?? 0) > 0
-          ? `${waste?.length} record${waste?.length === 1 ? '' : 's'}`
-          : 'No waste logged yet today',
+          ? `${waste?.length} ${t(
+              waste?.length === 1 ? 'dashboard.record' : 'dashboard.records'
+            )}`
+          : t('dashboard.noWasteToday'),
       icon: Trash2Icon,
     },
     {
-      title: 'Transactions today',
+      title: t('dashboard.transactionsToday'),
       value: String(transactions),
-      sub: transactions > 0 ? 'Recorded via POS' : 'Quiet day so far',
+      sub: transactions > 0 ? t('dashboard.recordedViaPos') : t('dashboard.quietDay'),
       icon: ShoppingCartIcon,
     },
   ]
@@ -138,6 +146,7 @@ export async function TodaySnapshot() {
 
 export async function SalesTrendCard() {
   const supabase = await createClient()
+  const { t } = await getDictionary()
   const { from, to } = dayRange(13)
 
   const { data: sales } = await supabase
@@ -164,13 +173,13 @@ export async function SalesTrendCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Sales trend</CardTitle>
+        <CardTitle>{t('dashboard.salesTrend')}</CardTitle>
         <CardAction>
           <Link
             href="/analytics"
             className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
           >
-            View analytics <ArrowRightIcon className="size-3" />
+            {t('dashboard.viewAnalytics')} <ArrowRightIcon className="size-3" />
           </Link>
         </CardAction>
       </CardHeader>
@@ -178,14 +187,14 @@ export async function SalesTrendCard() {
         {hasData ? (
           <DailyAreaChart
             points={points}
-            valueLabel="Revenue"
+            valueLabel={t('dashboard.revenueLabel')}
             currency
-            windowLabel="Last 14 days"
+            windowLabel={t('dashboard.last14Days')}
             height={220}
           />
         ) : (
           <p className="py-8 text-center text-sm text-muted-foreground">
-            No sales recorded in the last 14 days.
+            {t('dashboard.noSales14')}
           </p>
         )}
       </CardContent>
@@ -195,6 +204,7 @@ export async function SalesTrendCard() {
 
 export async function WasteWeekCard() {
   const supabase = await createClient()
+  const { t } = await getDictionary()
   const { from, to } = dayRange(13)
 
   const { data: waste } = await supabase
@@ -237,7 +247,7 @@ export async function WasteWeekCard() {
         }
       >
         {up ? '+' : ''}
-        {Math.round(change)}% vs last week
+        {Math.round(change)}% {t('dashboard.vsLastWeek')}
       </Badge>
     )
   }
@@ -245,7 +255,7 @@ export async function WasteWeekCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Waste this week</CardTitle>
+        <CardTitle>{t('dashboard.wasteThisWeek')}</CardTitle>
         <CardAction>{delta}</CardAction>
       </CardHeader>
       <CardContent>
@@ -258,7 +268,7 @@ export async function WasteWeekCard() {
           </>
         ) : (
           <p className="py-8 text-center text-sm text-muted-foreground">
-            No waste recorded in the last 14 days.
+            {t('dashboard.noWaste14')}
           </p>
         )}
       </CardContent>
@@ -268,6 +278,7 @@ export async function WasteWeekCard() {
 
 export async function LowStockCard() {
   const supabase = await createClient()
+  const { t } = await getDictionary()
 
   const { data: inventory } = await supabase
     .from('inventory')
@@ -295,13 +306,13 @@ export async function LowStockCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Low stock</CardTitle>
+        <CardTitle>{t('dashboard.lowStock')}</CardTitle>
         <CardAction>
           <Link
             href="/inventory"
             className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
           >
-            View inventory <ArrowRightIcon className="size-3" />
+            {t('dashboard.viewInventory')} <ArrowRightIcon className="size-3" />
           </Link>
         </CardAction>
       </CardHeader>
@@ -309,7 +320,7 @@ export async function LowStockCard() {
         {low.length === 0 ? (
           <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
             <CheckCircle2Icon className="size-4 text-emerald-600" />
-            All stock levels healthy.
+            {t('dashboard.allStockHealthy')}
           </div>
         ) : (
           low.map((item) => (
@@ -319,8 +330,8 @@ export async function LowStockCard() {
             >
               <span className="truncate">{item.name}</span>
               <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                {item.quantity} {item.unit} · reorder {item.reorderLevel}
-                <Badge variant="destructive">Low</Badge>
+                {item.quantity} {item.unit} · {t('dashboard.reorder')} {item.reorderLevel}
+                <Badge variant="destructive">{t('dashboard.low')}</Badge>
               </span>
             </div>
           ))
@@ -332,6 +343,7 @@ export async function LowStockCard() {
 
 export async function ExpiryCard() {
   const supabase = await createClient()
+  const { t } = await getDictionary()
   const soon = isoDay(daysFromNow(7))
 
   const { data: ingredients } = await supabase
@@ -356,13 +368,13 @@ export async function ExpiryCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Expiring soon</CardTitle>
+        <CardTitle>{t('dashboard.expiringSoon')}</CardTitle>
         <CardAction>
           <Link
             href="/inventory"
             className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
           >
-            View inventory <ArrowRightIcon className="size-3" />
+            {t('dashboard.viewInventory')} <ArrowRightIcon className="size-3" />
           </Link>
         </CardAction>
       </CardHeader>
@@ -370,7 +382,7 @@ export async function ExpiryCard() {
         {rows.length === 0 ? (
           <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
             <CalendarClockIcon className="size-4 text-muted-foreground" />
-            Nothing expiring in the next 7 days.
+            {t('dashboard.nothingExpiring')}
           </div>
         ) : (
           rows.map((row) => (
@@ -382,10 +394,11 @@ export async function ExpiryCard() {
               <span className="flex items-center gap-2 text-xs text-muted-foreground">
                 {row.expiry_date}
                 {row.daysLeft < 0 ? (
-                  <Badge variant="destructive">Expired</Badge>
+                  <Badge variant="destructive">{t('dashboard.expired')}</Badge>
                 ) : (
                   <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                    {row.daysLeft}d left
+                    {row.daysLeft}
+                    {t('dashboard.daysLeft')}
                   </Badge>
                 )}
               </span>

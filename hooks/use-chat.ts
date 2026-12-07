@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase/client'
+import { useLanguage } from '@/components/i18n/language-provider'
 
 // Client state machine for the chat assistant. Owns message list state,
 // SSE consumption of POST /api/chat, and Supabase persistence of both
@@ -48,6 +49,7 @@ function localId(): string {
 }
 
 export function useChat({ onConversationCreated }: UseChatOptions = {}) {
+  const { t } = useLanguage()
   const [messages, setMessages] = useState<ChatUiMessage[]>([])
   const [conversationId, setConversationId] = useState<string | null>(null)
   const [isStreaming, setIsStreaming] = useState(false)
@@ -70,7 +72,7 @@ export function useChat({ onConversationCreated }: UseChatOptions = {}) {
         .eq('conversation_id', id)
         .order('created_at', { ascending: true })
       if (error) {
-        toast.error('Could not load conversation', { description: error.message })
+        toast.error(t('chat.couldNotLoadConversation'), { description: error.message })
         return
       }
       setMessages(
@@ -143,11 +145,11 @@ export function useChat({ onConversationCreated }: UseChatOptions = {}) {
           attachments: userMessage.images ?? [],
         })
         if (insertError) {
-          toast.error('Chat message not saved', { description: insertError.message })
+          toast.error(t('chat.messageNotSaved'), { description: insertError.message })
         }
       } catch (err) {
         const reason = err instanceof Error ? err.message : 'unknown error'
-        toast.error('Could not save chat history', { description: reason })
+        toast.error(t('chat.historyNotSaved'), { description: reason })
       }
 
       // History for the model: everything before the in-flight assistant
@@ -171,11 +173,11 @@ export function useChat({ onConversationCreated }: UseChatOptions = {}) {
         })
         if (!res.ok || !res.body) {
           if (res.status === 401) {
-            toast.error('Session expired', {
-              description: 'Please sign in again to use the chat assistant.',
+            toast.error(t('chat.sessionExpired'), {
+              description: t('chat.sessionExpiredHint'),
             })
           } else {
-            toast.error('Chat request failed', { description: `HTTP ${res.status}` })
+            toast.error(t('chat.requestFailed'), { description: `HTTP ${res.status}` })
           }
           setMessages((prev) => prev.filter((m) => m.id !== assistantId))
           return
@@ -226,7 +228,7 @@ export function useChat({ onConversationCreated }: UseChatOptions = {}) {
         }
 
         if (streamError) {
-          toast.error('Assistant error', { description: streamError })
+          toast.error(t('chat.assistantError'), { description: streamError })
           if (answer === '') {
             setMessages((prev) =>
               prev.map((m) =>
@@ -234,7 +236,7 @@ export function useChat({ onConversationCreated }: UseChatOptions = {}) {
                   ? {
                       ...m,
                       content:
-                        'Sorry — something went wrong reaching the assistant. Please try again.',
+                        t('chat.fallbackError'),
                     }
                   : m
               )
@@ -244,7 +246,7 @@ export function useChat({ onConversationCreated }: UseChatOptions = {}) {
         }
       } catch (err) {
         const reason = err instanceof Error ? err.message : 'network error'
-        toast.error('Chat connection lost', { description: reason })
+        toast.error(t('chat.connectionLost'), { description: reason })
         setMessages((prev) => prev.filter((m) => m.id !== assistantId))
         return
       } finally {
@@ -260,7 +262,7 @@ export function useChat({ onConversationCreated }: UseChatOptions = {}) {
           content: answer,
         })
         if (error) {
-          toast.error('Chat message not saved', { description: error.message })
+          toast.error(t('chat.messageNotSaved'), { description: error.message })
         }
       }
     },

@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server'
+import { cookies } from 'next/headers'
 import { createClient } from '@/lib/supabase/server'
+import { LOCALE_COOKIE } from '@/lib/i18n/locales'
 import {
   AiNotConfiguredError,
   VISION_MODEL,
@@ -97,6 +99,10 @@ export async function POST(request: Request) {
   const images = sanitizeImages(body.images)
   const useVision = images.length > 0
 
+  // Reply language follows the locale cookie (see app/actions/locale.ts).
+  const cookieStore = await cookies()
+  const locale = cookieStore.get(LOCALE_COOKIE)?.value
+
   const { data: profile } = await supabase
     .from('profiles')
     .select('display_name, role')
@@ -115,6 +121,7 @@ export async function POST(request: Request) {
           model: useVision ? VISION_MODEL : model,
           effort,
           images,
+          locale,
         })
       } catch (err) {
         if (err instanceof AiNotConfiguredError) {
@@ -145,9 +152,16 @@ async function runConversation(
   profile: { display_name: string | null; role: string | null } | null,
   supabase: Awaited<ReturnType<typeof createClient>>,
   send: (event: Record<string, unknown>) => void,
-  options: { model?: string; effort?: ReasoningEffort; images: string[] }
+  options: { model?: string; effort?: ReasoningEffort; images: string[]; locale?: string }
 ) {
   const definitions = buildChatTools(supabase).map((tool) => tool.definition)
+
+  // Locale cookie drives the reply language; the model still gets
+  // English tool schemas, only the user-facing prose language changes.
+  const replyLanguage =
+    options.locale === 'ms'
+      ? 'Always reply in Bahasa Melayu (Malaysian Malay), keeping technical terms and numbers clear.'
+      : 'Reply in English.'
 
   const systemPrompt = [
     'You are the assistant built into Yamcha Corner, a dashboard for a Malaysian food business.',
@@ -158,6 +172,7 @@ async function runConversation(
     'Answer questions about sales, forecasts, peak hours, stockouts, profit, inventory, waste and expenses using the tools available to you. Always call a tool rather than guessing business numbers.',
     'If a tool returns an error or no data, say so plainly instead of inventing figures.',
     'Keep answers concise and conversational: short paragraphs, numbers rounded sensibly, currency in RM.',
+    replyLanguage,
   ].join(' ')
 
   const messages: ChatMessage[] = [

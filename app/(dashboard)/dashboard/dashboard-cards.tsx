@@ -7,9 +7,11 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { createClient } from '@/lib/supabase/server'
+import { getDictionary } from '@/lib/i18n/server'
 
 export async function DashboardCards() {
   const supabase = await createClient()
+  const { t } = await getDictionary()
 
   // Contract tables (docs/DATA_CONTRACT.md): sales -> sales_transactions,
   // waste -> food_waste_records, categories -> distinct product categories.
@@ -30,11 +32,11 @@ export async function DashboardCards() {
   ).size
 
   const stats = [
-    { title: 'Products', value: productCount ?? 0, icon: PackageIcon },
-    { title: 'Sales recorded', value: saleCount ?? 0, icon: ShoppingCartIcon },
-    { title: 'Waste records', value: wasteCount ?? 0, icon: Trash2Icon },
+    { title: t('dashboard.products'), value: productCount ?? 0, icon: PackageIcon },
+    { title: t('dashboard.salesRecorded'), value: saleCount ?? 0, icon: ShoppingCartIcon },
+    { title: t('dashboard.wasteRecords'), value: wasteCount ?? 0, icon: Trash2Icon },
     {
-      title: 'Categories',
+      title: t('dashboard.categories'),
       value: categoryCount,
       icon: LayersIcon,
     },

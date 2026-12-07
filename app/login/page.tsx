@@ -2,10 +2,13 @@ import { LoginForm } from './login-form'
 import { YamchaLogo } from '@/components/yamcha-logo'
 import { Badge } from '@/components/ui/badge'
 import { ThemeToggle } from '@/components/theme-toggle'
+import { getDictionary } from '@/lib/i18n/server'
 
 export const metadata = { title: 'Sign in — Yamcha Corner' }
 
-export default function LoginPage() {
+export default async function LoginPage() {
+  const { t } = await getDictionary()
+
   return (
     <main className="grid min-h-screen lg:grid-cols-[70%_30%]">
       {/* Brand panel — hidden on small screens */}
@@ -27,42 +30,41 @@ export default function LoginPage() {
 
         <div className="relative space-y-6">
           <h1 className="max-w-md text-4xl font-semibold tracking-tight text-white">
-            Inventory, sales &amp; waste analytics — all in one corner.
+            {t('login.headline')}
           </h1>
           <p className="max-w-md text-sm leading-relaxed text-white/80">
-            Track stock in real time, record every sale, cut food waste with
-            AI-powered forecasting. Built for the team that runs the kitchen.
+            {t('login.subcopy')}
           </p>
           <div className="flex flex-wrap gap-2">
             <Badge
               variant="secondary"
               className="border border-white/20 bg-white/10 text-white backdrop-blur-sm"
             >
-              Inventory
+              {t('sidebar.inventory')}
             </Badge>
             <Badge
               variant="secondary"
               className="border border-white/20 bg-white/10 text-white backdrop-blur-sm"
             >
-              Sales
+              {t('sidebar.sales')}
             </Badge>
             <Badge
               variant="secondary"
               className="border border-white/20 bg-white/10 text-white backdrop-blur-sm"
             >
-              Analytics
+              {t('sidebar.analytics')}
             </Badge>
             <Badge
               variant="secondary"
               className="border border-white/20 bg-white/10 text-white backdrop-blur-sm"
             >
-              AI Forecast
+              {t('sidebar.forecast')}
             </Badge>
           </div>
         </div>
 
         <p className="relative text-xs text-white/60">
-          © 2026 Yamcha Corner
+          {t('login.copyright')}
         </p>
       </aside>
 
@@ -80,10 +82,10 @@ export default function LoginPage() {
           </div>
           <div className="space-y-2 text-center lg:text-left">
             <h2 className="text-2xl font-semibold tracking-tight">
-              Welcome back
+              {t('login.welcome')}
             </h2>
             <p className="text-sm text-muted-foreground">
-              Sign in to your team account to continue.
+              {t('login.signInToContinue')}
             </p>
           </div>
           <LoginForm />

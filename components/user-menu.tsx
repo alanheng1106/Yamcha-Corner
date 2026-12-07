@@ -1,14 +1,17 @@
 'use client'
 
 import { useTransition } from 'react'
+import { useRouter } from 'next/navigation'
 import { useTheme } from 'next-themes'
 import {
+  BellIcon,
+  CheckIcon,
   ChevronsUpDownIcon,
+  LanguagesIcon,
   LogOutIcon,
   MoonIcon,
   SunIcon,
   UserIcon,
-  BellIcon,
 } from 'lucide-react'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
@@ -18,6 +21,9 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import {
@@ -27,18 +33,17 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar'
 import { signOut } from '@/app/actions'
+import { setLocale } from '@/app/actions/locale'
+import { useLanguage } from '@/components/i18n/language-provider'
+import { LOCALES, LOCALE_LABELS, type Locale } from '@/lib/i18n/locales'
 import type { AppUser } from '@/lib/auth'
-
-const ROLE_LABELS: Record<string, string> = {
-  owner: 'Owner',
-  staff: 'Staff',
-  judge: 'Judge',
-}
 
 export function UserMenu({ user }: { user: AppUser }) {
   const { isMobile } = useSidebar()
   const { resolvedTheme, setTheme } = useTheme()
+  const { t, locale } = useLanguage()
   const [isPending, startTransition] = useTransition()
+  const router = useRouter()
 
   const initials = user.displayName
     .split(/\s+/)
@@ -55,6 +60,21 @@ export function UserMenu({ user }: { user: AppUser }) {
       await signOut()
     })
   }
+
+  function handleSetLocale(next: Locale) {
+    startTransition(async () => {
+      await setLocale(next)
+      // Refresh so server components re-render with the new dictionary.
+      router.refresh()
+    })
+  }
+
+  const roleLabel =
+    user.role === 'owner'
+      ? t('user.role.owner')
+      : user.role === 'staff'
+        ? t('user.role.staff')
+        : t('user.role.judge')
 
   return (
     <SidebarMenu>
@@ -79,7 +99,7 @@ export function UserMenu({ user }: { user: AppUser }) {
                 {user.displayName}
               </span>
               <span className="truncate text-xs text-muted-foreground">
-                {ROLE_LABELS[user.role] ?? user.role}
+                {roleLabel}
               </span>
             </div>
             <ChevronsUpDownIcon className="ml-auto size-4 text-muted-foreground" />
@@ -111,21 +131,38 @@ export function UserMenu({ user }: { user: AppUser }) {
             <DropdownMenuGroup>
               <DropdownMenuItem onClick={() => setTheme(isDark ? 'light' : 'dark')}>
                 {isDark ? <SunIcon /> : <MoonIcon />}
-                {isDark ? 'Light mode' : 'Dark mode'}
+                {isDark ? t('user.lightMode') : t('user.darkMode')}
               </DropdownMenuItem>
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>
+                  <LanguagesIcon />
+                  {t('user.language')}
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>
+                  {LOCALES.map((option) => (
+                    <DropdownMenuItem
+                      key={option}
+                      onClick={() => handleSetLocale(option)}
+                    >
+                      {option === locale ? <CheckIcon /> : <span />}
+                      {LOCALE_LABELS[option]}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
               <DropdownMenuItem disabled>
                 <UserIcon />
-                Account
+                {t('user.account')}
               </DropdownMenuItem>
               <DropdownMenuItem disabled>
                 <BellIcon />
-                Notifications
+                {t('user.notifications')}
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onClick={handleSignOut}>
               <LogOutIcon />
-              {isPending ? 'Signing out…' : 'Log out'}
+              {isPending ? t('user.signingOut') : t('user.logOut')}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

@@ -55,46 +55,44 @@ import {
   type ChatModel,
   type ChatEffort,
 } from '@/hooks/use-chat'
+import { useLanguage } from '@/components/i18n/language-provider'
+import type { Dictionary } from '@/messages/en'
 
 // Shared chat surface used by both the floating widget and the /chat
 // page, built on the shadcn AI elements (message scroller, message,
 // bubble, input group). Callers that need to coordinate with a thread
 // list own the useChat() instance and pass it in.
 
-const TOOL_LABELS: Record<string, string> = {
-  sales_summary: 'sales summary',
-  sales_trend: 'sales trend',
-  product_forecast: 'demand forecast',
-  peak_hours: 'peak hours',
-  stockout_risk: 'stockout risk',
-  profit_summary: 'profit summary',
-  profit_forecast: 'profit forecast',
-  low_stock: 'inventory levels',
-  recent_waste: 'waste records',
-  recent_expenses: 'expenses',
+const TOOL_LABEL_KEYS: Record<string, keyof Dictionary> = {
+  sales_summary: 'chat.tool.salesSummary',
+  sales_trend: 'chat.tool.salesTrend',
+  product_forecast: 'chat.tool.productForecast',
+  peak_hours: 'chat.tool.peakHours',
+  stockout_risk: 'chat.tool.stockoutRisk',
+  profit_summary: 'chat.tool.profitSummary',
+  profit_forecast: 'chat.tool.profitForecast',
+  low_stock: 'chat.tool.lowStock',
+  recent_waste: 'chat.tool.recentWaste',
+  recent_expenses: 'chat.tool.recentExpenses',
 }
 
-function toolLabel(name: string): string {
-  return TOOL_LABELS[name] ?? name.replaceAll('_', ' ')
-}
-
-const SUGGESTIONS = [
-  "Summarize last month's sales",
-  'Which ingredients are low on stock?',
-  'Show recent waste',
-  'Top expenses this month',
+const SUGGESTION_KEYS: (keyof Dictionary)[] = [
+  'chat.suggestion.sales',
+  'chat.suggestion.lowStock',
+  'chat.suggestion.waste',
+  'chat.suggestion.expenses',
 ]
 
-const MODELS: { value: ChatModel; label: string; hint: string }[] = [
-  { value: 'ilmu-glm-5.3', label: 'ilmu glm-5.3', hint: 'Most capable' },
-  { value: 'ilmu-glm-5.3-flash', label: 'glm-5.3 flash', hint: 'Fastest' },
-  { value: 'ilmu-mini-v3.3', label: 'mini v3.3', hint: 'Lightweight' },
+const MODELS: { value: ChatModel; label: string; hintKey: keyof Dictionary }[] = [
+  { value: 'ilmu-glm-5.3', label: 'ilmu glm-5.3', hintKey: 'chat.modelMostCapable' },
+  { value: 'ilmu-glm-5.3-flash', label: 'glm-5.3 flash', hintKey: 'chat.modelFastest' },
+  { value: 'ilmu-mini-v3.3', label: 'mini v3.3', hintKey: 'chat.modelLightweight' },
 ]
 
-const EFFORTS: { value: ChatEffort; label: string }[] = [
-  { value: 'low', label: 'Low' },
-  { value: 'medium', label: 'Medium' },
-  { value: 'high', label: 'High' },
+const EFFORTS: { value: ChatEffort; labelKey: keyof Dictionary }[] = [
+  { value: 'low', labelKey: 'chat.effortLow' },
+  { value: 'medium', labelKey: 'chat.effortMedium' },
+  { value: 'high', labelKey: 'chat.effortHigh' },
 ]
 
 const MAX_IMAGES = 4
@@ -109,6 +107,7 @@ export function ChatPanel({
   chat: ChatApi
 }) {
   const { messages, isStreaming, activeTools, sendMessage } = chat
+  const { t } = useLanguage()
   const [draft, setDraft] = useState('')
   const [model, setModel] = useState<ChatModel>('ilmu-glm-5.3')
   const [effort, setEffort] = useState<ChatEffort>('medium')
@@ -140,8 +139,8 @@ export function ChatPanel({
       accepted.push(file)
     }
     if (rejected > 0) {
-      toast.error('Some files were not attached', {
-        description: `Up to ${MAX_IMAGES} images, 5 MB each (PNG, JPEG, WebP, GIF).`,
+      toast.error(t('chat.attachRejected'), {
+        description: t('chat.attachmentLimit'),
       })
     }
     // File → data URL: the model and persistence both want base64.
@@ -161,7 +160,7 @@ export function ChatPanel({
         setAttachments((prev) => [...prev, ...valid].slice(0, MAX_IMAGES))
       })
       .catch(() => {
-        toast.error('Could not read the selected image')
+        toast.error(t('chat.attachReadError'))
       })
   }
 
@@ -184,12 +183,10 @@ export function ChatPanel({
                   <BotIcon className="size-8 text-primary/60" />
                   <div className="space-y-1">
                     <p className="text-sm font-medium text-foreground">
-                      Ask about your business
+                      {t('chat.askAboutBusiness')}
                     </p>
                     <p className="mx-auto max-w-64 text-xs">
-                      Sales, forecasts, peak hours, stockouts, profit,
-                      inventory, waste or expenses — I&apos;ll pull the numbers
-                      for you.
+                      {t('chat.emptyHint')}
                     </p>
                   </div>
                 </div>
@@ -207,7 +204,7 @@ export function ChatPanel({
                       className="inline-flex items-center gap-1 rounded-full border bg-muted px-2 py-0.5 text-xs text-muted-foreground"
                     >
                       <Loader2Icon className="size-3 animate-spin" />
-                      checking {toolLabel(name)}…
+                      {t('chat.checking')} {t(TOOL_LABEL_KEYS[name] ?? 'chat.checking')}…
                     </span>
                   ))}
                 </div>
@@ -221,18 +218,18 @@ export function ChatPanel({
       <div className="border-t p-3">
         {isVacant && (
           <div className="scrollbar-none mb-2 flex scroll-fade-x gap-2 overflow-x-auto overscroll-x-contain">
-            {SUGGESTIONS.map((suggestion) => (
+            {SUGGESTION_KEYS.map((key) => (
               <Button
-                key={suggestion}
+                key={key}
                 variant="outline"
                 size="sm"
                 className="shrink-0"
                 disabled={isStreaming}
                 onClick={() =>
-                  void sendMessage(suggestion, { model, effort })
+                  void sendMessage(t(key), { model, effort })
                 }
               >
-                {suggestion}
+                {t(key)}
               </Button>
             ))}
           </div>
@@ -259,7 +256,7 @@ export function ChatPanel({
                       prev.filter((_, i) => i !== index)
                     )
                   }
-                  aria-label={`Remove attachment ${index + 1}`}
+                  aria-label={`${t('chat.removeAttachment')} ${index + 1}`}
                 >
                   <XIcon className="size-3" />
                 </button>
@@ -279,8 +276,8 @@ export function ChatPanel({
               }
             }}
             rows={1}
-            placeholder="Ask anything…"
-            aria-label="Chat message"
+            placeholder={t('chat.placeholder')}
+            aria-label={t('chat.ariaMessage')}
             disabled={isStreaming}
           />
           <InputGroupAddon align="block-end">
@@ -294,14 +291,14 @@ export function ChatPanel({
                 pickFiles(e.target.files)
                 e.target.value = ''
               }}
-              aria-label="Attach images"
+              aria-label={t('chat.attach')}
             />
             <Button
               variant="ghost"
               size="icon-sm"
               onClick={() => fileInputRef.current?.click()}
               disabled={isStreaming || attachments.length >= MAX_IMAGES}
-              aria-label="Attach images"
+              aria-label={t('chat.attach')}
             >
               <PaperclipIcon />
             </Button>
@@ -311,11 +308,11 @@ export function ChatPanel({
                 variant="ghost"
                 size="sm"
                 disabled
-                aria-label="Vision model will be used"
+                aria-label={t('chat.visionModel')}
               >
                 <ScanEyeIcon className="size-3.5" />
                 <span className="font-normal text-muted-foreground">
-                  vision
+                  {t('chat.vision')}
                 </span>
               </Button>
             ) : (
@@ -326,7 +323,7 @@ export function ChatPanel({
                       <Button
                         variant="ghost"
                         size="sm"
-                        aria-label="Select model"
+                        aria-label={t('chat.selectModel')}
                       >
                         <span className="font-normal text-muted-foreground">
                           {MODELS.find((m) => m.value === model)?.label}
@@ -337,7 +334,7 @@ export function ChatPanel({
                   />
                   <DropdownMenuContent align="start" className="w-52">
                     <DropdownMenuGroup>
-                      <DropdownMenuLabel>Model</DropdownMenuLabel>
+                      <DropdownMenuLabel>{t('chat.model')}</DropdownMenuLabel>
                       <DropdownMenuRadioGroup
                         value={model}
                         onValueChange={(value) => setModel(value as ChatModel)}
@@ -351,7 +348,7 @@ export function ChatPanel({
                             <div className="flex flex-col">
                               <span>{m.label}</span>
                               <span className="text-xs text-muted-foreground">
-                                {m.hint}
+                                {t(m.hintKey)}
                               </span>
                             </div>
                           </DropdownMenuRadioItem>
@@ -367,10 +364,11 @@ export function ChatPanel({
                       <Button
                         variant="ghost"
                         size="sm"
-                        aria-label="Select effort"
+                        aria-label={t('chat.effortSelector')}
                       >
                         <span className="font-normal text-muted-foreground">
-                          Effort: {effort}
+                          {t('chat.effort')}:{' '}
+                          {t(EFFORTS.find((e) => e.value === effort)?.labelKey ?? 'chat.effortMedium')}
                         </span>
                         <ChevronDownIcon />
                       </Button>
@@ -378,7 +376,7 @@ export function ChatPanel({
                   />
                   <DropdownMenuContent align="start" className="w-40">
                     <DropdownMenuGroup>
-                      <DropdownMenuLabel>Reasoning effort</DropdownMenuLabel>
+                      <DropdownMenuLabel>{t('chat.effortReasoning')}</DropdownMenuLabel>
                       <DropdownMenuRadioGroup
                         value={effort}
                         onValueChange={(value) =>
@@ -391,7 +389,7 @@ export function ChatPanel({
                             value={e.value}
                             closeOnClick
                           >
-                            {e.label}
+                            {t(e.labelKey)}
                           </DropdownMenuRadioItem>
                         ))}
                       </DropdownMenuRadioGroup>
@@ -410,7 +408,7 @@ export function ChatPanel({
               disabled={
                 isStreaming || (draft.trim() === '' && !hasAttachments)
               }
-              aria-label="Send message"
+              aria-label={t('chat.send')}
             >
               {isStreaming ? (
                 <Loader2Icon className="animate-spin" />
@@ -421,7 +419,7 @@ export function ChatPanel({
           </InputGroupAddon>
         </InputGroup>
         <p className="mt-1.5 text-center text-[0.65rem] text-muted-foreground">
-          Enter to send · Shift+Enter for a new line
+          {t('chat.enterHint')}
         </p>
       </div>
     </div>
@@ -483,6 +481,7 @@ function Turn({ message }: { message: ChatUiMessage }) {
 
 function CopyAction({ text }: { text: string }) {
   const [copied, setCopied] = useState(false)
+  const { t } = useLanguage()
 
   async function copy() {
     try {
@@ -499,7 +498,7 @@ function CopyAction({ text }: { text: string }) {
       <Button
         variant="ghost"
         size="icon-sm"
-        aria-label={copied ? 'Copied' : 'Copy'}
+        aria-label={copied ? t('chat.copied') : t('chat.copy')}
         onClick={() => void copy()}
       >
         {copied ? <CheckIcon /> : <CopyIcon />}

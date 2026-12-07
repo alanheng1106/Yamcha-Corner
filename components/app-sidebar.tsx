@@ -30,29 +30,38 @@ import {
 } from '@/components/ui/sidebar'
 import { UserMenu } from '@/components/user-menu'
 import { YamchaLogo } from '@/components/yamcha-logo'
+import { useLanguage } from '@/components/i18n/language-provider'
+import type { Dictionary } from '@/messages/en'
 import type { AppUser } from '@/lib/auth'
+
+type NavItem = {
+  titleKey: keyof Dictionary
+  href: string
+  icon: typeof LayoutDashboardIcon
+}
 
 // Sidebar navigation, grouped by what the pages are for:
 // Overview = home, Operations = daily stock & waste work,
 // Intelligence = analytics and forecasting over recorded data.
-const OVERVIEW_ITEMS = [
-  { title: 'Dashboard', href: '/dashboard', icon: LayoutDashboardIcon },
+// Labels come from the i18n dictionaries.
+const OVERVIEW_ITEMS: NavItem[] = [
+  { titleKey: 'sidebar.dashboard', href: '/dashboard', icon: LayoutDashboardIcon },
 ]
 
-const OPERATIONS_ITEMS = [
-  { title: 'Products', href: '/products', icon: PackageIcon },
-  { title: 'Recipes', href: '/recipes', icon: BookOpenIcon },
-  { title: 'Inventory', href: '/inventory', icon: BoxesIcon },
-  { title: 'Food Waste', href: '/waste', icon: Trash2Icon },
-  { title: 'Purchasing', href: '/purchasing', icon: ShoppingCartIcon },
-  { title: 'Expenses', href: '/expenses', icon: WalletIcon },
+const OPERATIONS_ITEMS: NavItem[] = [
+  { titleKey: 'sidebar.products', href: '/products', icon: PackageIcon },
+  { titleKey: 'sidebar.recipes', href: '/recipes', icon: BookOpenIcon },
+  { titleKey: 'sidebar.inventory', href: '/inventory', icon: BoxesIcon },
+  { titleKey: 'sidebar.waste', href: '/waste', icon: Trash2Icon },
+  { titleKey: 'sidebar.purchasing', href: '/purchasing', icon: ShoppingCartIcon },
+  { titleKey: 'sidebar.expenses', href: '/expenses', icon: WalletIcon },
 ]
 
-const INTELLIGENCE_ITEMS = [
-  { title: 'Chat', href: '/chat', icon: MessagesSquareIcon },
-  { title: 'Waste Prediction', href: '/waste-prediction', icon: SproutIcon },
-  { title: 'Analytics', href: '/analytics', icon: ChartPieIcon },
-  { title: 'AI Forecast', href: '/forecast', icon: SparklesIcon },
+const INTELLIGENCE_ITEMS: NavItem[] = [
+  { titleKey: 'sidebar.chat', href: '/chat', icon: MessagesSquareIcon },
+  { titleKey: 'sidebar.wastePrediction', href: '/waste-prediction', icon: SproutIcon },
+  { titleKey: 'sidebar.analytics', href: '/analytics', icon: ChartPieIcon },
+  { titleKey: 'sidebar.forecast', href: '/forecast', icon: SparklesIcon },
 ]
 
 // Active-route check that avoids prefix collisions: /waste must not match
@@ -64,6 +73,7 @@ function isPathActive(pathname: string, href: string): boolean {
 
 export function AppSidebar({ user }: { user: AppUser }) {
   const pathname = usePathname()
+  const { t } = useLanguage()
 
   return (
     <Sidebar collapsible="icon">
@@ -81,7 +91,7 @@ export function AppSidebar({ user }: { user: AppUser }) {
               <div className="grid leading-none">
                 <span className="text-sm font-semibold">Yamcha Corner</span>
                 <span className="text-xs text-muted-foreground">
-                  Team workspace
+                  {t('app.workspace')}
                 </span>
               </div>
             </SidebarMenuButton>
@@ -91,18 +101,18 @@ export function AppSidebar({ user }: { user: AppUser }) {
 
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>Overview</SidebarGroupLabel>
+          <SidebarGroupLabel>{t('sidebar.overview')}</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {OVERVIEW_ITEMS.map((item) => (
                 <SidebarMenuItem key={item.href}>
                   <SidebarMenuButton
-                    tooltip={item.title}
+                    tooltip={t(item.titleKey)}
                     isActive={pathname === item.href}
                     render={<Link href={item.href} />}
                   >
                     <item.icon />
-                    <span>{item.title}</span>
+                    <span>{t(item.titleKey)}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
@@ -110,18 +120,18 @@ export function AppSidebar({ user }: { user: AppUser }) {
           </SidebarGroupContent>
         </SidebarGroup>
         <SidebarGroup>
-          <SidebarGroupLabel>Operations</SidebarGroupLabel>
+          <SidebarGroupLabel>{t('sidebar.operations')}</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {OPERATIONS_ITEMS.map((item) => (
                 <SidebarMenuItem key={item.href}>
                   <SidebarMenuButton
-                    tooltip={item.title}
+                    tooltip={t(item.titleKey)}
                     isActive={isPathActive(pathname, item.href)}
                     render={<Link href={item.href} />}
                   >
                     <item.icon />
-                    <span>{item.title}</span>
+                    <span>{t(item.titleKey)}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
@@ -129,18 +139,18 @@ export function AppSidebar({ user }: { user: AppUser }) {
           </SidebarGroupContent>
         </SidebarGroup>
         <SidebarGroup>
-          <SidebarGroupLabel>Intelligence</SidebarGroupLabel>
+          <SidebarGroupLabel>{t('sidebar.intelligence')}</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {INTELLIGENCE_ITEMS.map((item) => (
                 <SidebarMenuItem key={item.href}>
                   <SidebarMenuButton
-                    tooltip={item.title}
+                    tooltip={t(item.titleKey)}
                     isActive={isPathActive(pathname, item.href)}
                     render={<Link href={item.href} />}
                   >
                     <item.icon />
-                    <span>{item.title}</span>
+                    <span>{t(item.titleKey)}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}

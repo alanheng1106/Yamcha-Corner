@@ -5,20 +5,23 @@ import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { useLanguage } from '@/components/i18n/language-provider'
 import { signIn } from './actions'
-
-const ERROR_MESSAGES: Record<string, string> = {
-  missing: 'Please enter both your email and password.',
-  invalid: 'Incorrect email or password. Please try again.',
-}
 
 export function LoginForm() {
   const [isPending, startTransition] = useTransition()
+  const { t } = useLanguage()
 
   const error = typeof window === 'undefined'
     ? null
     : new URLSearchParams(window.location.search).get('error')
-  const errorMessage = error ? ERROR_MESSAGES[error] ?? null : null
+  const errorMessage = error
+    ? error === 'missing'
+      ? t('login.error.missing')
+      : error === 'invalid'
+        ? t('login.error.invalid')
+        : null
+    : null
 
   function handleSubmit(formData: FormData) {
     startTransition(async () => {
@@ -37,7 +40,7 @@ export function LoginForm() {
         </p>
       )}
       <div className="space-y-2">
-        <Label htmlFor="email">Email</Label>
+        <Label htmlFor="email">{t('login.email')}</Label>
         <Input
           id="email"
           name="email"
@@ -50,7 +53,7 @@ export function LoginForm() {
       </div>
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <Label htmlFor="password">Password</Label>
+          <Label htmlFor="password">{t('login.password')}</Label>
         </div>
         <Input
           id="password"
@@ -63,7 +66,7 @@ export function LoginForm() {
       </div>
       <Button type="submit" className="w-full" disabled={isPending}>
         {isPending && <Loader2 className="animate-spin" />}
-        {isPending ? 'Signing in…' : 'Sign in'}
+        {isPending ? t('login.signingIn') : t('login.signIn')}
       </Button>
     </form>
   )
