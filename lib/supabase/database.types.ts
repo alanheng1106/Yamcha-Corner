@@ -246,7 +246,22 @@ export interface Database {
           qty_per_unit?: number
           created_at?: string
         },
-        Permission[]
+        [
+          {
+            foreignKeyName: 'product_ingredients_product_id_fkey'
+            columns: ['product_id']
+            isOneToOne: false
+            referencedRelation: 'products'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'product_ingredients_ingredient_id_fkey'
+            columns: ['ingredient_id']
+            isOneToOne: false
+            referencedRelation: 'ingredients'
+            referencedColumns: ['id']
+          },
+        ]
       >
       inventory: TableSchema<
         {

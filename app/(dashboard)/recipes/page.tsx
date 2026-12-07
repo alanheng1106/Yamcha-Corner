@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { BookOpenIcon } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { RecipeEditorSkeleton } from "@/components/table-skeleton";
 import { Input } from "@/components/ui/input";
@@ -22,9 +23,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { PageHeader } from "@/components/page-header";
 import { toast } from "sonner";
 
 type Product = {
@@ -41,16 +41,28 @@ type Ingredient = {
   cost_per_unit: number;
 };
 
+// One row per product in the overview table, with its recipe summary.
+type RecipeRow = Product & {
+  ingredientCount: number;
+  // ingredient names + quantities, for the expanded summary line
+  lines: { name: string; qty: number; unit: string }[];
+};
+
 type RecipeDraft = {
   ingredient_id: string;
   qty: string;
 };
 
+const rm = (v: number) => `RM ${v.toFixed(2)}`;
+
 export default function RecipesPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
+  const [recipes, setRecipes] = useState<RecipeRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const [search, setSearch] = useState("");
 
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
   const [draft, setDraft] = useState<RecipeDraft[]>([]);
@@ -64,18 +76,52 @@ export default function RecipesPage() {
 
   const fetchData = useCallback(async () => {
     setError(null);
+    const client = createClient();
     const [
       { data: prodData, error: prodError },
       { data: ingData, error: ingError },
+      { data: recData, error: recError },
     ] = await Promise.all([
       createClient().from("products").select("id, name, selling_price, unit_cost").order("name"),
       createClient().from("ingredients").select("id, name, unit, cost_per_unit").order("name"),
+      createClient()
+        .from("product_ingredients")
+        .select(
+          "product_id, qty_per_unit, ingredient:ingredients(name, unit)"
+        )
+        .limit(2000),
     ]);
 
     if (prodError) setError(prodError.message);
     else setProducts(prodData ?? []);
-    if (ingError) setError(ingError.message);
+    if (ingError) toast.error("Could not load ingredients", { description: ingError.message });
     else setIngredients(ingData ?? []);
+
+    if (!recError) {
+      // group recipe lines per product for the overview table
+      const byProduct = new Map<string, RecipeRow["lines"]>();
+      for (const r of (recData ?? []) as {
+        product_id: string;
+        qty_per_unit: number;
+        ingredient: { name: string; unit: string } | null;
+      }[]) {
+        const list = byProduct.get(r.product_id) ?? [];
+        if (r.ingredient) {
+          list.push({
+            name: r.ingredient.name,
+            qty: Number(r.qty_per_unit),
+            unit: r.ingredient.unit,
+          });
+        }
+        byProduct.set(r.product_id, list);
+      }
+      setRecipes(
+        (prodData ?? []).map((p) => {
+          const lines = byProduct.get(p.id) ?? [];
+          return { ...p, ingredientCount: lines.length, lines };
+        })
+      );
+    }
     setLoading(false);
   }, []);
 
@@ -194,6 +240,12 @@ export default function RecipesPage() {
     await fetchData();
   }
 
+  const filteredRecipes = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return recipes;
+    return recipes.filter((r) => r.name.toLowerCase().includes(q));
+  }, [recipes, search]);
+
   const margin =
     selectedProduct && selectedProduct.selling_price > 0
       ? ((selectedProduct.selling_price - draftCost) / selectedProduct.selling_price) * 100
@@ -203,8 +255,15 @@ export default function RecipesPage() {
     <div className="space-y-6">
       <PageHeader
         title="Recipes"
-        description="Ingredients and quantity per serving. Product unit cost updates automatically from the recipe."
-      />
+        description="All recipes in one table. Click a product to edit its ingredients."
+      >
+        <Input
+          placeholder="Search products..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="max-w-xs"
+        />
+      </PageHeader>
 
       {error && (
         <div className="rounded-md border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive">
@@ -221,54 +280,98 @@ export default function RecipesPage() {
           description="Create products on the Products page first."
         />
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
-          {/* product list */}
-          <div className="rounded-md border">
-            <div className="border-b px-4 py-3 text-sm font-medium">Products</div>
-            <div className="p-2">
-              {products.map((product) => (
-                <button
-                  key={product.id}
-                  onClick={() => handleSelectProduct(product.id)}
-                  className={
-                    product.id === selectedProductId
-                      ? "w-full rounded-md bg-muted px-3 py-2 text-left text-sm font-medium"
-                      : "w-full rounded-md px-3 py-2 text-left text-sm text-muted-foreground transition-colors hover:bg-muted/60"
-                  }
-                >
-                  {product.name}
-                </button>
-              ))}
-            </div>
+        <>
+          {/* recipe overview table: one row per product */}
+          <div className="overflow-hidden rounded-md border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Product</TableHead>
+                  <TableHead>Recipe</TableHead>
+                  <TableHead className="text-right">Unit Cost (RM)</TableHead>
+                  <TableHead className="text-right">Selling Price (RM)</TableHead>
+                  <TableHead className="text-right">Margin (RM)</TableHead>
+                  <TableHead></TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredRecipes.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="py-10 text-center text-muted-foreground">
+                      No products match the search.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  filteredRecipes.map((r) => {
+                    const margin = Number(r.selling_price) - Number(r.unit_cost);
+                    return (
+                      <TableRow
+                        key={r.id}
+                        className={r.id === selectedProductId ? "bg-muted/50" : "cursor-pointer"}
+                        onClick={() => handleSelectProduct(r.id)}
+                      >
+                        <TableCell className="font-medium">{r.name}</TableCell>
+                        <TableCell className="max-w-md">
+                          {r.ingredientCount === 0 ? (
+                            <Badge variant="secondary">no recipe</Badge>
+                          ) : (
+                            <span className="text-sm text-muted-foreground">
+                              {r.lines
+                                .map((l) => `${l.name} ${l.qty} ${l.unit}`)
+                                .join(" · ")}
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {Number(r.unit_cost) > 0 ? Number(r.unit_cost).toFixed(2) : "—"}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {Number(r.selling_price).toFixed(2)}
+                        </TableCell>
+                        <TableCell className="text-right font-medium tabular-nums">
+                          {Number(r.selling_price) > 0 ? margin.toFixed(2) : "—"}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {r.id === selectedProductId ? (
+                            <Badge>Edit below</Badge>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">Edit</span>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
+                )}
+              </TableBody>
+            </Table>
           </div>
 
-          {/* recipe editor */}
-          <div className="space-y-4">
-            {!selectedProduct ? (
-              <div className="rounded-md border border-dashed p-12 text-center text-muted-foreground">
-                Select a product to edit its recipe.
-              </div>
-            ) : (
-              <>
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h2 className="text-lg font-semibold">{selectedProduct.name}</h2>
-                    <p className="text-sm text-muted-foreground">
-                      Selling price RM {Number(selectedProduct.selling_price).toFixed(2)}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    {dirty && <Badge variant="secondary">Unsaved changes</Badge>}
-                    <Button variant="outline" onClick={addRow}>
-                      Add Ingredient
-                    </Button>
-                    <Button onClick={handleSave} disabled={saving || !dirty}>
-                      {saving ? "Saving..." : "Save Recipe"}
-                    </Button>
-                  </div>
+          {/* recipe editor for the selected product */}
+          {!selectedProduct ? (
+            <div className="rounded-md border border-dashed p-10 text-center text-muted-foreground">
+              Click a product in the table above to edit its recipe.
+            </div>
+          ) : (
+            <Card>
+              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
+                <div>
+                  <CardTitle>{selectedProduct.name}</CardTitle>
+                  <CardDescription>
+                    Ingredients per serving · selling price {rm(Number(selectedProduct.selling_price))}
+                  </CardDescription>
                 </div>
-
-                <div className="rounded-md border">
+                <div className="flex items-center gap-3">
+                  {dirty && <Badge variant="secondary">Unsaved changes</Badge>}
+                  <Button variant="outline" onClick={addRow}>
+                    Add Ingredient
+                  </Button>
+                  <Button onClick={handleSave} disabled={saving || !dirty}>
+                    {saving ? "Saving..." : "Save Recipe"}
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="overflow-hidden rounded-md border">
                   <Table>
                     <TableHeader>
                       <TableRow>
@@ -331,16 +434,16 @@ export default function RecipesPage() {
                               <TableCell className="text-right tabular-nums">
                                 {rowCost > 0 ? rowCost.toFixed(2) : "—"}
                               </TableCell>
-              <TableCell>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="text-destructive hover:text-destructive"
-                  onClick={() => removeRow(index)}
-                >
-                  Remove
-                </Button>
-              </TableCell>
+                              <TableCell>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="text-destructive hover:text-destructive"
+                                  onClick={() => removeRow(index)}
+                                >
+                                  Remove
+                                </Button>
+                              </TableCell>
                             </TableRow>
                           );
                         })
@@ -358,7 +461,7 @@ export default function RecipesPage() {
                     </CardHeader>
                     <CardContent>
                       <p className="text-2xl font-semibold tabular-nums">
-                        RM {draftCost.toFixed(2)}
+                        {rm(draftCost)}
                       </p>
                     </CardContent>
                   </Card>
@@ -375,10 +478,10 @@ export default function RecipesPage() {
                     </CardContent>
                   </Card>
                 </div>
-              </>
-            )}
-          </div>
-        </div>
+              </CardContent>
+            </Card>
+          )}
+        </>
       )}
     </div>
   );
