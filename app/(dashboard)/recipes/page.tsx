@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BookOpenIcon } from "lucide-react";
+import { AlertTriangleIcon, BookOpenIcon } from 'lucide-react'
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
@@ -26,6 +26,8 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { useLanguage } from '@/components/i18n/language-provider'
 
 type Product = {
   id: string;
@@ -56,6 +58,7 @@ type RecipeDraft = {
 const rm = (v: number) => `RM ${v.toFixed(2)}`;
 
 export default function RecipesPage() {
+  const { t } = useLanguage()
   const [products, setProducts] = useState<Product[]>([]);
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
   const [recipes, setRecipes] = useState<RecipeRow[]>([]);
@@ -266,9 +269,11 @@ export default function RecipesPage() {
       </PageHeader>
 
       {error && (
-        <div className="rounded-md border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive">
-          Could not load data: {error}
-        </div>
+        <Alert variant="destructive">
+          <AlertTriangleIcon />
+          <AlertTitle>{t('alert.loadFailed')}</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       )}
 
       {loading ? (

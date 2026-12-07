@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Trash2Icon, TrendingDownIcon } from "lucide-react";
+import { AlertTriangleIcon, Trash2Icon, TrendingDownIcon } from 'lucide-react'
 import { createClient } from "@/lib/supabase/client";
 import type { Ingredient, WasteReason } from "@/types/inventory";
 import { Button } from "@/components/ui/button";
@@ -30,6 +30,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { useLanguage } from '@/components/i18n/language-provider'
 
 type WasteRecord = {
   id: string;
@@ -106,6 +108,7 @@ const rm = (v: number) =>
   `RM ${v.toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export default function WastePage() {
+  const { t } = useLanguage()
   const [records, setRecords] = useState<WasteRecord[]>([]);
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -481,9 +484,11 @@ export default function WastePage() {
       </div>
 
       {error && (
-        <div className="rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-          Could not load waste records: {error}
-        </div>
+        <Alert variant="destructive">
+          <AlertTriangleIcon />
+          <AlertTitle>{t('alert.loadFailedWaste')}</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       )}
 
       {/* Filters + total */}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { PackageIcon } from "lucide-react";
+import { AlertTriangleIcon, PackageIcon } from 'lucide-react'
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
@@ -31,6 +31,8 @@ import {
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { useLanguage } from '@/components/i18n/language-provider'
 
 type Product = {
   id: string;
@@ -53,6 +55,7 @@ const EMPTY_FORM: FormState = { name: "", category: "", selling_price: "" };
 const COMMON_CATEGORIES = ["Main Dish", "Drinks", "Snack", "Dessert"];
 
 export default function ProductsPage() {
+  const { t } = useLanguage()
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -233,9 +236,11 @@ export default function ProductsPage() {
       />
 
       {error && (
-        <div className="rounded-md border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive">
-          Could not load products: {error}
-        </div>
+        <Alert variant="destructive">
+          <AlertTriangleIcon />
+          <AlertTitle>{t('alert.loadFailedProducts')}</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       )}
 
       {loading ? (

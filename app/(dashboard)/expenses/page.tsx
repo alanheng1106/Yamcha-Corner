@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  AlertTriangleIcon,
   BanknoteIcon,
   CarrotIcon,
   CircleDollarSignIcon,
@@ -17,7 +18,7 @@ import {
   TrendingUpIcon,
   TruckIcon,
   WalletIcon,
-} from "lucide-react";
+} from 'lucide-react'
 import { createClient } from "@/lib/supabase/client";
 import type { Database } from "@/lib/supabase/database.types";
 import { Cell, Pie, PieChart as RechartsPieChart } from "recharts";
@@ -67,6 +68,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { useLanguage } from '@/components/i18n/language-provider'
 
 type ExpenseRow = {
   id: string;
@@ -302,6 +305,7 @@ async function loadExpensesData(): Promise<FetchedData> {
 }
 
 export default function ExpensesPage() {
+  const { t } = useLanguage()
   const [role, setRole] = useState<"owner" | "staff" | "judge" | null>(null);
   const [records, setRecords] = useState<ExpenseRow[]>([]);
   const [recurring, setRecurring] = useState<RecurringRow[]>([]);
@@ -781,9 +785,11 @@ export default function ExpensesPage() {
       </PageHeader>
 
       {error && (
-        <div className="rounded-md border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive">
-          Could not load expenses: {error}
-        </div>
+        <Alert variant="destructive">
+          <AlertTriangleIcon />
+          <AlertTitle>{t('alert.loadFailedExpenses')}</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       )}
 
       {/* Filters */}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BoxesIcon } from "lucide-react";
+import { AlertTriangleIcon, BoxesIcon } from 'lucide-react'
 import { createClient } from "@/lib/supabase/client";
 import type { Supplier } from "@/types/inventory";
 import { Button } from "@/components/ui/button";
@@ -40,6 +40,8 @@ import {
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { useLanguage } from '@/components/i18n/language-provider'
 
 type Ingredient = {
   id: string;
@@ -117,6 +119,7 @@ function ExpiryCell({ date }: { date: string | null }) {
 }
 
 export default function InventoryPage() {
+  const { t } = useLanguage()
   const [rows, setRows] = useState<CombinedRow[]>([]);
   const [movements, setMovements] = useState<MovementRow[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
@@ -436,9 +439,11 @@ export default function InventoryPage() {
       />
 
       {error && (
-        <div className="rounded-md border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive">
-          Could not load inventory: {error}
-        </div>
+        <Alert variant="destructive">
+          <AlertTriangleIcon />
+          <AlertTitle>{t('alert.loadFailedInventory')}</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       )}
 
       {loading ? (

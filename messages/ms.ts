@@ -150,6 +150,12 @@ export const ms: Dictionary = {
   'chat.visionModel': 'Model visi akan digunakan',
   'chat.ariaMessage': 'Mesej chat',
   'chat.deleteConversation': 'Padam perbualan',
+  'alert.loadFailed': 'Tidak dapat memuatkan data',
+  'alert.loadFailedInventory': 'Tidak dapat memuatkan inventori',
+  'alert.loadFailedExpenses': 'Tidak dapat memuatkan perbelanjaan',
+  'alert.loadFailedProducts': 'Tidak dapat memuatkan produk',
+  'alert.loadFailedWaste': 'Tidak dapat memuatkan rekod sisa',
+  'alert.loadFailedOrders': 'Tidak dapat memuatkan pesanan pembelian',
   'chat.fallbackError':
     'Maaf — sesuatu bermasalah untuk menghubungi pembantu. Sila cuba lagi.',
 }

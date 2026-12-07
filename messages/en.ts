@@ -147,6 +147,12 @@ export const en = {
   'chat.visionModel': 'Vision model will be used',
   'chat.ariaMessage': 'Chat message',
   'chat.deleteConversation': 'Delete conversation',
+  'alert.loadFailed': 'Could not load data',
+  'alert.loadFailedInventory': 'Could not load inventory',
+  'alert.loadFailedExpenses': 'Could not load expenses',
+  'alert.loadFailedProducts': 'Could not load products',
+  'alert.loadFailedWaste': 'Could not load waste records',
+  'alert.loadFailedOrders': 'Could not load purchase orders',
   'chat.fallbackError':
     'Sorry — something went wrong reaching the assistant. Please try again.',
 } as const

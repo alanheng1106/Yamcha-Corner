@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { SproutIcon } from "lucide-react";
+import { AlertTriangleIcon, SproutIcon } from 'lucide-react'
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,6 +11,8 @@ import { RecipeEditorSkeleton } from "@/components/table-skeleton";
 import { WasteBarChart } from "@/components/bi/waste-bar-chart";
 import { WasteTrendChart } from "@/components/bi/waste-daily-chart";
 import { toast } from "sonner";
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { useLanguage } from '@/components/i18n/language-provider'
 
 type WasteRecord = {
   waste_date: string;
@@ -193,6 +195,7 @@ function buildPredictions(
 }
 
 export default function WastePredictionPage() {
+  const { t } = useLanguage()
   const [records, setRecords] = useState<WasteRecord[]>([]);
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -397,9 +400,11 @@ export default function WastePredictionPage() {
       </PageHeader>
 
       {error && (
-        <div className="rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-          Could not load waste records: {error}
-        </div>
+        <Alert variant="destructive">
+          <AlertTriangleIcon />
+          <AlertTitle>{t('alert.loadFailedWaste')}</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       )}
 
       {loading ? (

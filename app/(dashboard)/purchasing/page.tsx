@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ShoppingCartIcon, SparklesIcon, TruckIcon } from "lucide-react";
+import { AlertTriangleIcon, ShoppingCartIcon, SparklesIcon, TruckIcon } from 'lucide-react'
 import { createClient } from "@/lib/supabase/client";
 import type { UrgencyLevel } from "@/lib/supabase/database.types";
 import { Button } from "@/components/ui/button";
@@ -29,6 +29,8 @@ import {
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { useLanguage } from '@/components/i18n/language-provider'
 
 type PurchaseStatus =
   | "draft"
@@ -246,6 +248,7 @@ async function loadPurchasingData(): Promise<FetchedData> {
 }
 
 export default function PurchasingPage() {
+  const { t } = useLanguage()
   const [role, setRole] = useState<"owner" | "staff" | "judge" | null>(null);
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [items, setItems] = useState<ItemRow[]>([]);
@@ -698,9 +701,11 @@ export default function PurchasingPage() {
       </PageHeader>
 
       {error && (
-        <div className="rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-          Could not load purchase orders: {error}
-        </div>
+        <Alert variant="destructive">
+          <AlertTriangleIcon />
+          <AlertTitle>{t('alert.loadFailedOrders')}</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       )}
 
       {loading ? (

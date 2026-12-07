@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { PageHeader } from '@/components/page-header'
 import { EmptyState } from '@/components/empty-state'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
@@ -502,16 +503,17 @@ function ProfitSection({
                   </dd>
                 </div>
               </dl>
-              <div className="rounded-md bg-muted/40 p-3">
-                <p className="mb-1 flex items-center gap-1 text-xs font-medium text-muted-foreground">
-                  <InfoIcon className="size-3.5" /> Assumptions
-                </p>
-                <ul className="list-inside list-disc space-y-0.5 text-xs text-muted-foreground">
-                  {prediction.assumptions.slice(0, 4).map((a) => (
-                    <li key={a}>{a}</li>
-                  ))}
-                </ul>
-              </div>
+              <Alert>
+                <InfoIcon />
+                <AlertTitle>Assumptions</AlertTitle>
+                <AlertDescription>
+                  <ul className="list-inside list-disc space-y-0.5 text-xs">
+                    {prediction.assumptions.slice(0, 4).map((a) => (
+                      <li key={a}>{a}</li>
+                    ))}
+                  </ul>
+                </AlertDescription>
+              </Alert>
             </>
           ) : (
             <p className="py-8 text-center text-sm text-muted-foreground">

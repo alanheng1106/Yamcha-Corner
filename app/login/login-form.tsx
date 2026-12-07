@@ -1,7 +1,8 @@
 'use client'
 
 import { useTransition } from 'react'
-import { Loader2 } from 'lucide-react'
+import { AlertTriangleIcon, Loader2 } from 'lucide-react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -32,12 +33,10 @@ export function LoginForm() {
   return (
     <form action={handleSubmit} className="space-y-4">
       {errorMessage && (
-        <p
-          className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-          role="alert"
-        >
-          {errorMessage}
-        </p>
+        <Alert variant="destructive">
+          <AlertTriangleIcon />
+          <AlertDescription>{errorMessage}</AlertDescription>
+        </Alert>
       )}
       <div className="space-y-2">
         <Label htmlFor="email">{t('login.email')}</Label>
