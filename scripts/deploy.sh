@@ -48,14 +48,27 @@ echo "==> Building..."
 npm run build
 
 echo "==> Restarting app + BI API..."
-# Start any process PM2 doesn't know yet, then restart everything.
-# The BI API is always deleted + recreated so PM2 never runs a stale
-# ecosystem config (it caches cwd/script at first start).
+# Start any process PM2 doesn't know yet, then restart what changed.
+# The BI API is deleted + recreated only when its code or ecosystem
+# config changed, so PM2's restart counter (↺) stays meaningful and
+# unchanged deploys don't bounce the process.
+BI_HASH_FILE="/tmp/yamcha-bi-api-deploy-hash"
+BI_HASH=$(find services/bi-api ecosystem.config.cjs -type f \
+  ! -path "services/bi-api/venv/*" ! -path "services/bi-api/__pycache__/*" \
+  ! -name "*.pyc" -print0 2>/dev/null | sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
+
 for proc in yamcha yamcha-bi-api; do
   pm2 describe "$proc" > /dev/null 2>&1 || pm2 start ecosystem.config.cjs --only "$proc"
 done
-pm2 delete yamcha-bi-api > /dev/null 2>&1 || true
-pm2 start ecosystem.config.cjs --only yamcha-bi-api
+
+if [ ! -f "$BI_HASH_FILE" ] || [ "$(cat "$BI_HASH_FILE")" != "$BI_HASH" ]; then
+  echo "==> BI API changed — recreating it"
+  pm2 delete yamcha-bi-api > /dev/null 2>&1 || true
+  pm2 start ecosystem.config.cjs --only yamcha-bi-api
+  printf '%s' "$BI_HASH" > "$BI_HASH_FILE"
+else
+  echo "==> BI API unchanged — leaving it running"
+fi
 pm2 restart yamcha 2>/dev/null || pm2 start ecosystem.config.cjs --only yamcha
 pm2 save
 
