@@ -34,6 +34,7 @@ export type ExpenseCategory =
   | 'ingredients'
   | 'marketing'
   | 'other'
+export type ChatRole = 'user' | 'assistant'
 
 type TableSchema<Row, Insert, Update, Relationships> = {
   Row: Row
@@ -553,6 +554,62 @@ export interface Database {
           created_at?: string
         },
         Permission[]
+      >
+      chat_conversations: TableSchema<
+        {
+          id: string
+          user_id: string
+          title: string
+          created_at: string
+          updated_at: string
+        },
+        {
+          id?: string
+          user_id: string
+          title?: string
+          created_at?: string
+          updated_at?: string
+        },
+        {
+          id?: string
+          user_id?: string
+          title?: string
+          created_at?: string
+          updated_at?: string
+        },
+        []
+      >
+      chat_messages: TableSchema<
+        {
+          id: string
+          conversation_id: string
+          role: ChatRole
+          content: string
+          created_at: string
+        },
+        {
+          id?: string
+          conversation_id: string
+          role: ChatRole
+          content: string
+          created_at?: string
+        },
+        {
+          id?: string
+          conversation_id?: string
+          role?: ChatRole
+          content?: string
+          created_at?: string
+        },
+        [
+          {
+            foreignKeyName: 'chat_messages_conversation_id_fkey'
+            columns: ['conversation_id']
+            isOneToOne: false
+            referencedRelation: 'chat_conversations'
+            referencedColumns: ['id']
+          },
+        ]
       >
     }
     Views: Record<string, never>

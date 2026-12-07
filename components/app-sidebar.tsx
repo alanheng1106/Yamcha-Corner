@@ -12,6 +12,7 @@ import {
   Trash2Icon,
   WalletIcon,
   SproutIcon,
+  MessagesSquareIcon,
 } from 'lucide-react'
 import {
   Sidebar,
@@ -46,6 +47,7 @@ const OPERATIONS_ITEMS = [
 ]
 
 const INTELLIGENCE_ITEMS = [
+  { title: 'Chat', href: '/chat', icon: MessagesSquareIcon },
   { title: 'Waste Prediction', href: '/waste-prediction', icon: SproutIcon },
   { title: 'Analytics', href: '/analytics', icon: ChartPieIcon },
   { title: 'AI Forecast', href: '/forecast', icon: SparklesIcon },

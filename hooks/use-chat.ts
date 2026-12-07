@@ -1,0 +1,256 @@
+'use client'
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
+import { createClient } from '@/lib/supabase/client'
+
+// Client state machine for the chat assistant. Owns message list state,
+// SSE consumption of POST /api/chat, and Supabase persistence of both
+// conversations and messages (RLS scopes rows to the current user).
+
+export type ChatUiMessage = {
+  id: string
+  role: 'user' | 'assistant'
+  content: string
+}
+
+export type ChatConversation = {
+  id: string
+  title: string
+  updated_at: string
+}
+
+type StreamEvent =
+  | { type: 'delta'; text: string }
+  | { type: 'tool'; name: string }
+  | { type: 'error'; message: string }
+  | { type: 'done' }
+
+type UseChatOptions = {
+  // Callback after a new conversation is created so the page can
+  // refresh its thread list and stay on the right conversation.
+  onConversationCreated?: (conversation: ChatConversation) => void
+}
+
+function localId(): string {
+  return `local-${crypto.randomUUID()}`
+}
+
+export function useChat({ onConversationCreated }: UseChatOptions = {}) {
+  const [messages, setMessages] = useState<ChatUiMessage[]>([])
+  const [conversationId, setConversationId] = useState<string | null>(null)
+  const [isStreaming, setIsStreaming] = useState(false)
+  // Tool names announced during the current stream, for status chips.
+  const [activeTools, setActiveTools] = useState<string[]>([])
+
+  const supabase = useRef(createClient()).current
+  const conversationIdRef = useRef<string | null>(null)
+  // Synced in an effect so sendMessage() always sees the latest
+  // conversation without re-creating the callback every render.
+  useEffect(() => {
+    conversationIdRef.current = conversationId
+  }, [conversationId])
+
+  const loadConversation = useCallback(
+    async (id: string) => {
+      const { data, error } = await supabase
+        .from('chat_messages')
+        .select('id, role, content, created_at')
+        .eq('conversation_id', id)
+        .order('created_at', { ascending: true })
+      if (error) {
+        toast.error('Could not load conversation', { description: error.message })
+        return
+      }
+      setMessages(
+        (data ?? []).map((row) => ({
+          id: row.id,
+          role: row.role,
+          content: row.content,
+        }))
+      )
+      setConversationId(id)
+    },
+    [supabase]
+  )
+
+  const startNewConversation = useCallback(() => {
+    setMessages([])
+    setConversationId(null)
+    setActiveTools([])
+  }, [])
+
+  const sendMessage = useCallback(
+    async (text: string) => {
+      const trimmed = text.trim()
+      if (trimmed === '' || isStreaming) return
+
+      const userMessage: ChatUiMessage = {
+        id: localId(),
+        role: 'user',
+        content: trimmed,
+      }
+      const assistantId = localId()
+      setMessages((prev) => [
+        ...prev,
+        userMessage,
+        { id: assistantId, role: 'assistant', content: '' },
+      ])
+      setIsStreaming(true)
+      setActiveTools([])
+
+      // Resolve (or create) the conversation before streaming so the
+      // user message can be persisted immediately.
+      let convId = conversationIdRef.current
+      try {
+        if (!convId) {
+          const { data: created, error: createError } = await supabase
+            .from('chat_conversations')
+            .insert({
+              title: trimmed.slice(0, 60),
+              user_id: (await supabase.auth.getUser()).data.user?.id ?? '',
+            })
+            .select('id, title, updated_at')
+            .single()
+          if (createError || !created) {
+            throw new Error(createError?.message ?? 'conversation not created')
+          }
+          convId = created.id
+          setConversationId(convId)
+          onConversationCreated?.(created)
+        }
+        const { error: insertError } = await supabase.from('chat_messages').insert({
+          conversation_id: convId,
+          role: 'user',
+          content: trimmed,
+        })
+        if (insertError) {
+          toast.error('Chat message not saved', { description: insertError.message })
+        }
+      } catch (err) {
+        const reason = err instanceof Error ? err.message : 'unknown error'
+        toast.error('Could not save chat history', { description: reason })
+      }
+
+      // History for the model: everything before the in-flight assistant
+      // placeholder, plus the new user message.
+      const history = [...messages, userMessage].map((m) => ({
+        role: m.role,
+        content: m.content,
+      }))
+
+      let answer = ''
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ messages: history }),
+        })
+        if (!res.ok || !res.body) {
+          if (res.status === 401) {
+            toast.error('Session expired', {
+              description: 'Please sign in again to use the chat assistant.',
+            })
+          } else {
+            toast.error('Chat request failed', { description: `HTTP ${res.status}` })
+          }
+          setMessages((prev) => prev.filter((m) => m.id !== assistantId))
+          return
+        }
+
+        const reader = res.body.getReader()
+        const decoder = new TextDecoder()
+        let buffer = ''
+        let streamError: string | null = null
+
+        const handleEvent = (event: StreamEvent) => {
+          if (event.type === 'delta') {
+            answer += event.text
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantId ? { ...m, content: answer } : m
+              )
+            )
+          } else if (event.type === 'tool') {
+            setActiveTools((prev) =>
+              prev.includes(event.name) ? prev : [...prev, event.name]
+            )
+          } else if (event.type === 'error') {
+            streamError = event.message
+          }
+        }
+
+        while (true) {
+          const { done, value } = await reader.read()
+          if (done) break
+          buffer += decoder.decode(value, { stream: true })
+          let separator = buffer.indexOf('\n\n')
+          while (separator !== -1) {
+            const frame = buffer.slice(0, separator)
+            buffer = buffer.slice(separator + 2)
+            separator = buffer.indexOf('\n\n')
+            for (const line of frame.split('\n')) {
+              if (!line.startsWith('data:')) continue
+              const payload = line.slice(5).trim()
+              if (!payload || payload === '[DONE]') continue
+              try {
+                handleEvent(JSON.parse(payload) as StreamEvent)
+              } catch {
+                // Skip malformed frames.
+              }
+            }
+          }
+        }
+
+        if (streamError) {
+          toast.error('Assistant error', { description: streamError })
+          if (answer === '') {
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantId
+                  ? {
+                      ...m,
+                      content:
+                        'Sorry — something went wrong reaching the assistant. Please try again.',
+                    }
+                  : m
+              )
+            )
+            return
+          }
+        }
+      } catch (err) {
+        const reason = err instanceof Error ? err.message : 'network error'
+        toast.error('Chat connection lost', { description: reason })
+        setMessages((prev) => prev.filter((m) => m.id !== assistantId))
+        return
+      } finally {
+        setIsStreaming(false)
+        setActiveTools([])
+      }
+
+      // Persist the completed answer (only when non-empty).
+      if (convId && answer.trim() !== '') {
+        const { error } = await supabase.from('chat_messages').insert({
+          conversation_id: convId,
+          role: 'assistant',
+          content: answer,
+        })
+        if (error) {
+          toast.error('Chat message not saved', { description: error.message })
+        }
+      }
+    },
+    [isStreaming, messages, onConversationCreated, supabase]
+  )
+
+  return {
+    messages,
+    conversationId,
+    isStreaming,
+    activeTools,
+    loadConversation,
+    startNewConversation,
+    sendMessage,
+  }
+}

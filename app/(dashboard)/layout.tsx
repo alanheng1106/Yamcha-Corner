@@ -10,6 +10,7 @@ import { Toaster } from '@/components/ui/sonner'
 import { AppSidebar } from '@/components/app-sidebar'
 import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import { PageTransition } from '@/components/page-transition'
+import { FloatingChat } from '@/components/chat/floating-chat'
 import { getCurrentUser } from '@/lib/auth'
 
 // Shared shell for every authenticated page: sidebar + inset header.
@@ -54,6 +55,7 @@ async function DashboardShell({ children }: { children: React.ReactNode }) {
           </main>
         </div>
       </SidebarInset>
+      <FloatingChat />
       <Toaster richColors position="top-right" />
     </SidebarProvider>
   )
