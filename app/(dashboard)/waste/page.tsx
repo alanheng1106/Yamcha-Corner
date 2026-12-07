@@ -535,8 +535,8 @@ export default function WastePage() {
         />
       ) : (
         <div className="space-y-2">
-          <div className="overflow-hidden rounded-md border">
-            <Table>
+          <div className="overflow-x-auto rounded-md border">
+            <Table className="min-w-[900px]">
               <TableHeader>
                 <TableRow>
                   <SortableTableHead column="waste_date" label="Date" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} />
