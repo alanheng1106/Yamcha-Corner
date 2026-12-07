@@ -5,15 +5,12 @@ import { Trash2Icon, TrendingDownIcon } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { Ingredient, WasteReason } from "@/types/inventory";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { SortableTableHead, sortRows } from "@/components/sortable-table-head";
 import { DatePicker } from "@/components/date-picker";
 import { DataTablePagination } from "@/components/data-table-pagination";
-import { WasteBarChart } from "@/components/bi/waste-bar-chart";
-import { WasteTrendChart } from "@/components/bi/waste-daily-chart";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -339,65 +336,7 @@ export default function WastePage() {
     [filtered]
   );
 
-  // ---- chart data (last 14 days, follows the reason filter) ----
 
-  const trendPoints = useMemo(() => {
-    const days: { label: string; value: number; cost: number }[] = [];
-    const byDate = new Map<string, { qty: number; cost: number }>();
-    for (const r of filtered) {
-      const cur = byDate.get(r.waste_date) ?? { qty: 0, cost: 0 };
-      cur.qty += Number(r.quantity);
-      cur.cost += Number(r.estimated_cost);
-      byDate.set(r.waste_date, cur);
-    }
-    const today = new Date();
-    for (let i = 13; i >= 0; i--) {
-      const d = new Date(today.getTime() - i * 86400_000);
-      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-      const day = byDate.get(iso) ?? { qty: 0, cost: 0 };
-      days.push({ label: iso.slice(5), value: day.cost, cost: day.cost });
-    }
-    return days;
-  }, [filtered]);
-
-  const byIngredient = useMemo(() => {
-    const map = new Map<string, { cost: number; qty: number; unit: string }>();
-    for (const r of filtered) {
-      const key = r.ingredient?.name ?? r.product?.name ?? "Unknown";
-      const cur = map.get(key) ?? { cost: 0, qty: 0, unit: r.unit };
-      cur.cost += Number(r.estimated_cost);
-      cur.qty += Number(r.quantity);
-      map.set(key, cur);
-    }
-    return Array.from(map.entries())
-      .map(([label, { cost, qty, unit }]) => ({
-        label,
-        value: cost,
-        sub: `${formatQty(qty, unit)} ${unit}`,
-      }))
-      .sort((a, b) => b.value - a.value)
-      .slice(0, 10);
-  }, [filtered]);
-
-  const byReason = useMemo(() => {
-    const map = new Map<string, { cost: number; count: number }>();
-    for (const r of filtered) {
-      const cur = map.get(r.reason) ?? { cost: 0, count: 0 };
-      cur.cost += Number(r.estimated_cost);
-      cur.count += 1;
-      map.set(r.reason, cur);
-    }
-    return REASONS.map((r) => {
-      const agg = map.get(r.value);
-      return {
-        label: r.label,
-        value: agg?.cost ?? 0,
-        sub: agg ? `${agg.count} record${agg.count === 1 ? "" : "s"}` : undefined,
-      };
-    })
-      .filter((p) => p.value > 0)
-      .sort((a, b) => b.value - a.value);
-  }, [filtered]);
 
   // Shared validation: positive number, and whole items for piece units.
   function validateQty(qty: number): string | null {
@@ -446,8 +385,6 @@ export default function WastePage() {
       setSaving(false);
     }
   }
-
-  const trendTotal = trendPoints.reduce((s, p) => s + p.value, 0);
 
   return (
     <div className="space-y-6">
@@ -546,73 +483,6 @@ export default function WastePage() {
       {error && (
         <div className="rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           Could not load waste records: {error}
-        </div>
-      )}
-
-      {/* Charts, styled like the Analytics page */}
-      {!loading && records.length > 0 && (
-        <div className="grid gap-4 lg:grid-cols-3">
-          <Card className="lg:col-span-2">
-            <CardHeader>
-              <CardTitle>Daily waste cost</CardTitle>
-              <CardDescription>
-                Last 14 days · {rm(trendTotal)} total
-                {reasonFilter !== "all"
-                  ? ` · ${REASON_LABEL[reasonFilter] ?? reasonFilter} only`
-                  : ""}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {trendTotal > 0 ? (
-                <WasteTrendChart points={trendPoints} height={220} />
-              ) : (
-                <p className="py-8 text-center text-sm text-muted-foreground">
-                  No waste in the last 14 days.
-                </p>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Waste by reason</CardTitle>
-              <CardDescription>Estimated cost, all history in filter</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <WasteBarChart
-                points={byReason}
-                valueLabel=""
-                formatValue={(v) => rm(v)}
-                height={byReason.length * 36 + 40}
-              />
-              {byReason.length === 0 && (
-                <p className="py-8 text-center text-sm text-muted-foreground">No data.</p>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card className="lg:col-span-3">
-            <CardHeader>
-              <CardTitle>Top wasted ingredients</CardTitle>
-              <CardDescription>
-                By estimated cost · top 10
-                {reasonFilter !== "all"
-                  ? ` · ${REASON_LABEL[reasonFilter] ?? reasonFilter} only`
-                  : ""}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <WasteBarChart
-                points={byIngredient}
-                valueLabel=""
-                formatValue={(v) => rm(v)}
-                height={byIngredient.length * 32 + 40}
-              />
-              {byIngredient.length === 0 && (
-                <p className="py-8 text-center text-sm text-muted-foreground">No data.</p>
-              )}
-            </CardContent>
-          </Card>
         </div>
       )}
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { SproutIcon, TrendingUpIcon, TrendingDownIcon, MinusIcon } from "lucide-react";
+import { SproutIcon } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,23 +10,18 @@ import { EmptyState } from "@/components/empty-state";
 import { RecipeEditorSkeleton } from "@/components/table-skeleton";
 import { WasteBarChart } from "@/components/bi/waste-bar-chart";
 import { WasteTrendChart } from "@/components/bi/waste-daily-chart";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 
 type WasteRecord = {
   waste_date: string;
   quantity: number;
   estimated_cost: number;
+  reason: string;
+  unit: string;
   ingredient_id: string | null;
   product_id: string | null;
+  ingredient: { name: string; unit: string } | null;
+  product: { name: string } | null;
 };
 
 type Ingredient = {
@@ -59,6 +54,14 @@ type PredictedItem = {
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
+const REASON_LABEL: Record<string, string> = {
+  overproduction: "Overproduction",
+  expired: "Expired",
+  spoiled: "Spoiled",
+  preparation: "Preparation error",
+  other: "Other",
+};
+
 // Tomorrow's date in Malaysia (UTC+8), as YYYY-MM-DD
 function tomorrowMY(): { dateISO: string; weekday: number } {
   const now = Date.now() + 8 * 3600 * 1000;
@@ -66,10 +69,6 @@ function tomorrowMY(): { dateISO: string; weekday: number } {
   return { dateISO: d.toISOString().slice(0, 10), weekday: d.getUTCDay() };
 }
 
-// Average of the same weekday over the past 4-8 weeks.
-// We take up to 8 same-weekday dates, but only use them if at least 4 exist
-// in the data (>= 4 weeks of history), otherwise "not enough data".
-const MIN_WEEKS = 4;
 const MAX_WEEKS = 8;
 
 function weekdayDates(target: Date): string[] {
@@ -97,49 +96,18 @@ const rm = (v: number) =>
 function predictSeries(
   m: Map<string, number> | undefined,
   dates: string[],
-  costPerUnit: number,
-  unit: string,
-  name: string
-): { predictedQty: number | null; lastWeekActual: number | null; predictedRM: number | null; weeksUsed: number; suggestion: string; trend: PredictedItem["trend"] } {
+  costPerUnit: number
+): { predictedQty: number | null; lastWeekActual: number | null; predictedRM: number | null; weeksUsed: number } {
   if (!m) {
-    return { predictedQty: null, lastWeekActual: null, predictedRM: null, weeksUsed: 0, suggestion: "Not enough data", trend: "none" };
+    return { predictedQty: null, lastWeekActual: null, predictedRM: null, weeksUsed: 0 };
   }
   const weeklies = dates.map((d) => m.get(d) ?? 0).filter((q) => q > 0);
-  // count distinct same-weekday dates with any waste (observed weeks)
   const observed = dates.filter((d) => (m.get(d) ?? 0) > 0).length;
-  // Average over observed weeks when we have some, to avoid diluting with
-  // weeks where the item simply wasn't stocked/cooked yet.
   const avgQty =
     weeklies.length > 0 ? weeklies.reduce((s, q) => s + q, 0) / weeklies.length : null;
-
   const lastWeekActual = m.get(dates[0]) ?? null;
   const predictedRM = avgQty !== null ? avgQty * costPerUnit : null;
-
-  let trend: PredictedItem["trend"] = "none";
-  let suggestion = "Not enough data";
-  if (avgQty !== null) {
-    const qty = Math.round(avgQty * 10) / 10;
-    if (lastWeekActual !== null) {
-      const diff = avgQty - lastWeekActual;
-      if (diff > 0.05) {
-        trend = "up";
-        suggestion = `Tomorrow: expect about ${qty} ${unit}, slightly more than last week — cook a smaller batch.`;
-      } else if (diff < -0.05) {
-        trend = "down";
-        suggestion = `Tomorrow: expect about ${qty} ${unit}, less than last week — prepare about ${Math.round((lastWeekActual - avgQty) * 10) / 10} ${unit} less.`;
-      } else {
-        trend = "flat";
-        suggestion = `Tomorrow: expect about ${qty} ${unit}, similar to last week.`;
-      }
-    } else {
-      suggestion = `Tomorrow: expect about ${qty} ${unit} of waste.`;
-    }
-    if (qty === 0) {
-      suggestion = "Barely any waste expected — keep the current batch size.";
-    }
-  }
-
-  return { predictedQty: avgQty, lastWeekActual, predictedRM, weeksUsed: observed, suggestion, trend };
+  return { predictedQty: avgQty, lastWeekActual, predictedRM, weeksUsed: observed };
 }
 
 function buildPredictions(
@@ -166,8 +134,7 @@ function buildPredictions(
     m.set(r.waste_date, (m.get(r.waste_date) ?? 0) + Number(r.quantity));
   }
 
-  // cost per unit for dishes = estimated_cost / quantity average is noisy;
-  // use the recorded estimated_cost directly by summing cost per date.
+  // cost per portion for dishes from history (cost / qty averages)
   const costByProduct = new Map<string, Map<string, number>>();
   for (const r of records) {
     if (!r.product_id) continue;
@@ -181,10 +148,9 @@ function buildPredictions(
 
   const items: PredictedItem[] = [];
 
-  // Dishes first: batch-cooked items sold as whole portions.
+  // Dishes: batch-cooked items sold as whole portions.
   for (const p of products) {
     const m = byProduct.get(p.id);
-    // cost per portion from history (avg cost / avg qty on observed days)
     let costPerPortion = 0;
     const costMap = costByProduct.get(p.id);
     if (m && costMap) {
@@ -196,45 +162,35 @@ function buildPredictions(
       }
       if (totalQty > 0) costPerPortion = totalCost / totalQty;
     }
-    const r = predictSeries(m, dates, costPerPortion, "portion", p.name);
+    const r = predictSeries(m, dates, costPerPortion);
     items.push({
       key: `product:${p.id}`,
       name: p.name,
       kind: "product",
       unit: "portion",
       ...r,
+      suggestion: "",
+      trend: "none",
     });
   }
 
   // Raw ingredients (order-to-cook items waste ingredients, not dishes).
   for (const ing of ingredients) {
     const m = byIngredient.get(ing.id);
-    const r = predictSeries(m, dates, Number(ing.cost_per_unit), ing.unit, ing.name);
+    const r = predictSeries(m, dates, Number(ing.cost_per_unit));
     items.push({
       key: `ingredient:${ing.id}`,
       name: ing.name,
       kind: "ingredient",
       unit: ing.unit,
       ...r,
+      suggestion: "",
+      trend: "none",
     });
   }
 
-  // dishes first (highest RM), then ingredients, then no-data
-  const withData = items.filter((p) => p.predictedRM !== null);
-  const noDataItems = items.filter((p) => p.predictedRM === null);
-  return [
-    ...withData
-      .sort((a, b) => b.predictedRM! - a.predictedRM!),
-    ...noDataItems,
-  ];
+  return items;
 }
-
-const TREND_META = {
-  up: { icon: TrendingUpIcon, className: "text-red-600 dark:text-red-400", label: "Rising" },
-  down: { icon: TrendingDownIcon, className: "text-green-600 dark:text-green-400", label: "Falling" },
-  flat: { icon: MinusIcon, className: "text-muted-foreground", label: "Steady" },
-  none: { icon: MinusIcon, className: "text-muted-foreground", label: "—" },
-} as const;
 
 export default function WastePredictionPage() {
   const [records, setRecords] = useState<WasteRecord[]>([]);
@@ -252,27 +208,25 @@ export default function WastePredictionPage() {
 
   const fetchData = useCallback(async () => {
     setError(null);
-    // Tomorrow in MY time decides which weekday we predict; fetch only the
-    // days the page actually reads: the 8 same-weekday dates (prediction +
-    // history table) and the last 30 days (trend chart).
+    // Fetch the window the charts read: 30 days for the trend, 14 days for
+    // the reason/ingredient breakdowns, and the 8 same-weekday dates for the
+    // prediction. supabase-js caps each request at 1000 rows, so page through.
     const { dateISO } = tomorrowMY();
     const target = new Date(dateISO + "T00:00:00Z");
     const dates = weekdayDates(target);
     const oldest = dates[dates.length - 1];
-    const windowStart = new Date(Date.now() - 30 * 86400_000)
-      .toISOString()
-      .slice(0, 10);
+    const windowStart = new Date(Date.now() - 30 * 86400_000).toISOString().slice(0, 10);
     const fromDate = oldest < windowStart ? oldest : windowStart;
 
-    // supabase-js caps each request at 1000 rows; page through with range()
-    // so the whole window (not just the newest ~2 weeks) is loaded.
     const client = createClient();
     const PAGE = 1000;
     const fetched: WasteRecord[] = [];
     for (let offset = 0; offset < 20000; offset += PAGE) {
       const { data: page, error: pageError } = await client
         .from("food_waste_records")
-        .select("waste_date, quantity, estimated_cost, ingredient_id, product_id")
+        .select(
+          "waste_date, quantity, unit, estimated_cost, reason, ingredient_id, product_id, ingredient:ingredients(name, unit), product:products(name)"
+        )
         .gte("waste_date", fromDate)
         .order("waste_date", { ascending: false })
         .range(offset, offset + PAGE - 1);
@@ -305,16 +259,18 @@ export default function WastePredictionPage() {
 
   const predictions = tomorrow ? buildPredictions(records, ingredients, products) : [];
 
-  // sorted: predicted (highest RM first), then no-data rows at the bottom
+  // sorted: predicted (highest RM first)
   const withData = predictions
     .filter((p) => p.predictedRM !== null)
     .sort((a, b) => (b.predictedRM ?? 0) - (a.predictedRM ?? 0));
-  const noData = predictions.filter((p) => p.predictedRM === null);
 
   const totalPredictedRM = withData.reduce((s, p) => s + (p.predictedRM ?? 0), 0);
+  const dishCount = withData.filter((p) => p.kind === "product").length;
   const topRisk = withData[0];
 
-  // Total waste cost per day over the last 30 days, for the trend chart.
+  // ---- chart data ----
+
+  // 30-day daily waste cost trend.
   const trendPoints = useMemo(() => {
     const byDate = new Map<string, number>();
     for (const r of records) {
@@ -331,22 +287,62 @@ export default function WastePredictionPage() {
     return days;
   }, [records]);
 
-  // Top 10 predicted RM by item (dish or ingredient), for the risk bar chart.
+  // 14-day daily waste cost.
+  const trend14 = useMemo(() => trendPoints.slice(-14), [trendPoints]);
+
+  // Waste cost grouped by reason (all fetched history).
+  const byReason = useMemo(() => {
+    const map = new Map<string, { cost: number; count: number }>();
+    for (const r of records) {
+      const cur = map.get(r.reason) ?? { cost: 0, count: 0 };
+      cur.cost += Number(r.estimated_cost);
+      cur.count += 1;
+      map.set(r.reason, cur);
+    }
+    return Object.keys(REASON_LABEL)
+      .map((reason) => {
+        const agg = map.get(reason);
+        return {
+          label: REASON_LABEL[reason],
+          value: agg?.cost ?? 0,
+          sub: agg ? `${agg.count} record${agg.count === 1 ? "" : "s"}` : undefined,
+        };
+      })
+      .filter((p) => p.value > 0)
+      .sort((a, b) => b.value - a.value);
+  }, [records]);
+
+  // Top wasted items (dish or ingredient), by cost.
+  const byItem = useMemo(() => {
+    const map = new Map<string, { cost: number; qty: number; unit: string }>();
+    for (const r of records) {
+      const key = r.ingredient?.name ?? r.product?.name ?? "Unknown";
+      const cur = map.get(key) ?? { cost: 0, qty: 0, unit: r.unit };
+      cur.cost += Number(r.estimated_cost);
+      cur.qty += Number(r.quantity);
+      map.set(key, cur);
+    }
+    return Array.from(map.entries())
+      .map(([label, { cost, qty, unit }]) => ({
+        label,
+        value: cost,
+        sub: `${formatQty(qty, unit)} ${unit}`,
+      }))
+      .sort((a, b) => b.value - a.value)
+      .slice(0, 10);
+  }, [records]);
+
+  // Tomorrow's predicted waste per item (top 10), for the risk bar chart.
   const riskPoints = withData.slice(0, 10).map((p) => ({
     label: p.name,
     value: p.predictedRM ?? 0,
-    sub:
-      p.predictedQty !== null
-        ? `${formatQty(p.predictedQty, p.unit)} ${p.unit}`
-        : undefined,
+    sub: p.predictedQty !== null ? `${formatQty(p.predictedQty, p.unit)} ${p.unit}` : undefined,
   }));
 
-  // Same-weekday RM history for the top-6 riskiest items (dishes or ingredients).
+  // Same-weekday history: predicted vs the 8 actual weeks for the top items.
   const weekdayHistory = useMemo(() => {
     if (!tomorrow || withData.length === 0) return [];
-    const target = new Date(tomorrow.dateISO + "T00:00:00Z");
-    const dates = weekdayDates(target);
-    // waste cost per day, keyed by prediction item key
+    const dates = weekdayDates(new Date(tomorrow.dateISO + "T00:00:00Z"));
     const costByKey = new Map<string, Map<string, number>>();
     for (const r of records) {
       const key = r.product_id ? `product:${r.product_id}` : r.ingredient_id ? `ingredient:${r.ingredient_id}` : null;
@@ -364,25 +360,26 @@ export default function WastePredictionPage() {
         .slice()
         .reverse()
         .map((d) => m?.get(d) ?? 0);
-      return {
-        name: p.name,
-        kind: p.kind,
-        predicted: p.predictedRM ?? 0,
-        weeklies, // oldest first, 8 entries
-      };
+      return { name: p.name, predicted: p.predictedRM ?? 0, weeklies };
     });
   }, [records, withData, tomorrow]);
 
-  // The 8 same-weekday dates, oldest first, as short labels (11-14).
-  const historyDateLabels = useMemo(() => {
-    if (!tomorrow) return [];
-    return weekdayDates(new Date(tomorrow.dateISO + "T00:00:00Z"))
+  // History chart: one series per top item across the 8 same-weekday dates.
+  const historySeries = useMemo(() => {
+    if (weekdayHistory.length === 0) return null;
+    const labels = weekdayDates(new Date((tomorrow?.dateISO ?? "") + "T00:00:00Z"))
       .slice()
       .reverse()
       .map((d) => d.slice(5));
-  }, [tomorrow]);
+    const series = weekdayHistory.map((h) => ({
+      label: h.name,
+      points: h.weeklies.map((v, i) => ({ label: labels[i], value: v, cost: v })),
+    }));
+    return { labels, series };
+  }, [weekdayHistory, tomorrow]);
 
   const trendTotal = trendPoints.reduce((s, p) => s + p.value, 0);
+  const trend14Total = trend14.reduce((s, p) => s + p.value, 0);
 
   return (
     <div className="space-y-6">
@@ -390,7 +387,7 @@ export default function WastePredictionPage() {
         title="Waste Prediction"
         description={
           tomorrow
-            ? `Expected waste for tomorrow (${tomorrow.dateISO}, ${WEEKDAYS[tomorrow.weekday]}), based on the same weekday over the past ${MIN_WEEKS}-${MAX_WEEKS} weeks.`
+            ? `Expected waste for tomorrow (${tomorrow.dateISO}, ${WEEKDAYS[tomorrow.weekday]}), based on the same weekday over the past 8 weeks.`
             : "Expected waste for tomorrow, based on the same weekday over the past weeks."
         }
       >
@@ -415,7 +412,7 @@ export default function WastePredictionPage() {
         />
       ) : (
         <>
-          {/* KPI row: clean stat cards, consistent number size and color */}
+          {/* KPI row */}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Card>
               <CardHeader className="pb-1">
@@ -429,7 +426,7 @@ export default function WastePredictionPage() {
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {withData.length > 0
-                    ? `${WEEKDAYS[tomorrow?.weekday ?? 0]} average · ${withData.filter((p) => p.kind === "product").length} dishes + ${withData.filter((p) => p.kind === "ingredient").length} ingredients`
+                    ? `${WEEKDAYS[tomorrow?.weekday ?? 0]} average · ${dishCount} dishes + ${withData.length - dishCount} ingredients`
                     : "Needs ≥ 4 weeks of history"}
                 </p>
               </CardContent>
@@ -454,36 +451,23 @@ export default function WastePredictionPage() {
             <Card>
               <CardHeader className="pb-1">
                 <CardTitle className="text-sm font-medium text-muted-foreground">
+                  14-day waste (actual)
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-2xl font-semibold tabular-nums">{rm(trend14Total)}</p>
+                <p className="mt-1 text-xs text-muted-foreground">Recorded in the last 14 days</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="pb-1">
+                <CardTitle className="text-sm font-medium text-muted-foreground">
                   30-day waste (actual)
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 <p className="text-2xl font-semibold tabular-nums">{rm(trendTotal)}</p>
                 <p className="mt-1 text-xs text-muted-foreground">Recorded in the last 30 days</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-1">
-                <CardTitle className="text-sm font-medium text-muted-foreground">
-                  Trending vs last week
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="flex items-baseline gap-4 text-2xl font-semibold tabular-nums">
-                  <span className="text-red-600 dark:text-red-400">
-                    {withData.filter((p) => p.trend === "up").length}
-                    <span className="ml-1 text-xs font-normal text-muted-foreground">up</span>
-                  </span>
-                  <span className="text-green-600 dark:text-green-400">
-                    {withData.filter((p) => p.trend === "down").length}
-                    <span className="ml-1 text-xs font-normal text-muted-foreground">down</span>
-                  </span>
-                  <span>
-                    {withData.filter((p) => p.trend === "flat").length}
-                    <span className="ml-1 text-xs font-normal text-muted-foreground">steady</span>
-                  </span>
-                </div>
-                <p className="mt-1 text-xs text-muted-foreground">Items vs the same weekday last week</p>
               </CardContent>
             </Card>
           </div>
@@ -496,24 +480,28 @@ export default function WastePredictionPage() {
             />
           ) : (
             <>
-              {/* Charts */}
+              {/* Charts row 1: daily trend + tomorrow's risk */}
               <div className="grid gap-4 lg:grid-cols-3">
                 <Card className="lg:col-span-2">
                   <CardHeader>
-                    <CardTitle>Waste cost — last 30 days</CardTitle>
-                    <CardDescription>
-                      Actual daily waste value · {rm(trendTotal)} total
-                    </CardDescription>
+                    <CardTitle>Daily waste cost</CardTitle>
+                    <CardDescription>Last 14 days · {rm(trend14Total)} total</CardDescription>
                   </CardHeader>
                   <CardContent>
-                    <WasteTrendChart points={trendPoints} height={220} />
+                    {trend14Total > 0 ? (
+                      <WasteTrendChart points={trend14} height={220} />
+                    ) : (
+                      <p className="py-8 text-center text-sm text-muted-foreground">
+                        No waste in the last 14 days.
+                      </p>
+                    )}
                   </CardContent>
                 </Card>
 
                 <Card>
                   <CardHeader>
                     <CardTitle>Tomorrow&apos;s risk</CardTitle>
-                    <CardDescription>Predicted waste value · top 10 (dishes first)</CardDescription>
+                    <CardDescription>Predicted waste value · top 10</CardDescription>
                   </CardHeader>
                   <CardContent>
                     <WasteBarChart
@@ -526,142 +514,76 @@ export default function WastePredictionPage() {
                 </Card>
               </div>
 
-              {/* Same-weekday history per top item */}
-              {weekdayHistory.length > 0 && (
+              {/* Charts row 2: waste by reason + top wasted items */}
+              <div className="grid gap-4 lg:grid-cols-2">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Waste by reason</CardTitle>
+                    <CardDescription>Estimated cost, last 30 days</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <WasteBarChart
+                      points={byReason}
+                      valueLabel=""
+                      formatValue={(v) => rm(v)}
+                      height={byReason.length * 36 + 40}
+                    />
+                    {byReason.length === 0 && (
+                      <p className="py-8 text-center text-sm text-muted-foreground">No data.</p>
+                    )}
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Top wasted items</CardTitle>
+                    <CardDescription>By estimated cost · top 10 · dishes &amp; ingredients</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <WasteBarChart
+                      points={byItem}
+                      valueLabel=""
+                      formatValue={(v) => rm(v)}
+                      height={byItem.length * 32 + 40}
+                    />
+                    {byItem.length === 0 && (
+                      <p className="py-8 text-center text-sm text-muted-foreground">No data.</p>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+
+              {/* Charts row 3: same-weekday history per top item (30-day trend
+                  per item as area charts, like the Analytics forecast grid) */}
+              {historySeries && historySeries.series.length > 0 && (
                 <Card>
                   <CardHeader>
                     <CardTitle>Same-weekday history — top 6</CardTitle>
                     <CardDescription>
-                      The past {MAX_WEEKS} {WEEKDAYS[tomorrow?.weekday ?? 0]}s. The predicted
-                      value is the average of these.
+                      The past 8 {WEEKDAYS[tomorrow?.weekday ?? 0]}s per item; the prediction
+                      averages these.
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
-                    <div className="overflow-x-auto rounded-md border">
-                      <Table>
-                        <TableHeader>
-                          <TableRow>
-                            <TableHead className="min-w-44">Item</TableHead>
-                            {historyDateLabels.map((d) => (
-                              <TableHead key={d} className="text-right">
-                                {d}
-                              </TableHead>
-                            ))}
-                            <TableHead className="text-right">Predicted</TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {weekdayHistory.map((h) => (
-                            <TableRow key={h.name}>
-                              <TableCell className="font-medium">
-                                <span className="inline-flex items-center gap-2">
-                                  {h.name}
-                                  <Badge variant={h.kind === "product" ? "default" : "outline"} className="text-xs font-normal">
-                                    {h.kind === "product" ? "dish" : "ingredient"}
-                                  </Badge>
-                                </span>
-                              </TableCell>
-                              {h.weeklies.map((v, i) => (
-                                <TableCell
-                                  key={i}
-                                  className="text-right tabular-nums text-muted-foreground"
-                                >
-                                  {v > 0 ? rm(v) : "—"}
-                                </TableCell>
-                              ))}
-                              <TableCell className="text-right font-medium tabular-nums text-red-600">
-                                {rm(h.predicted)}
-                              </TableCell>
-                            </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
+                    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                      {historySeries.series.map((s) => (
+                        <div key={s.label} className="rounded-lg border bg-muted/20 p-4">
+                          <div className="mb-2 flex items-center justify-between gap-2">
+                            <span className="truncate text-sm font-medium">{s.label}</span>
+                            <span className="shrink-0 text-xs font-medium tabular-nums text-red-600">
+                              {rm(
+                                s.points.reduce((acc, p) => acc + p.value, 0) /
+                                  Math.max(s.points.filter((p) => p.value > 0).length, 1)
+                              )}
+                            </span>
+                          </div>
+                          <WasteTrendChart points={s.points} height={140} />
+                        </div>
+                      ))}
                     </div>
                   </CardContent>
                 </Card>
               )}
-
-              {/* Detailed predictions */}
-              <Card>
-                <CardHeader>
-                  <CardTitle>Predictions — dishes &amp; ingredients</CardTitle>
-                  <CardDescription>
-                    Dishes are batch-cooked daily (unsold portions); ingredients are
-                    order-to-cook items.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-2">
-                  <div className="overflow-x-auto rounded-md border">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead className="min-w-48">Item</TableHead>
-                          <TableHead className="text-right">Predicted Qty</TableHead>
-                          <TableHead className="text-right">Last Week</TableHead>
-                          <TableHead className="text-right">Expected RM</TableHead>
-                          <TableHead className="min-w-64">Suggestion</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {withData.map((p) => {
-                          const trend = TREND_META[p.trend];
-                          const TrendIcon = trend.icon;
-                          return (
-                            <TableRow key={p.key}>
-                              <TableCell className="font-medium">
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                  {p.name}
-                                  <Badge
-                                    variant={p.kind === "product" ? "default" : "outline"}
-                                    className="text-xs font-normal"
-                                  >
-                                    {p.kind === "product" ? "dish" : "ingredient"}
-                                  </Badge>
-                                  <span
-                                    className={`inline-flex items-center gap-1 text-xs font-medium ${trend.className}`}
-                                    title={`${trend.label} vs last week · ${p.weeksUsed} weeks of history`}
-                                  >
-                                    <TrendIcon className="size-3.5" />
-                                  </span>
-                                </div>
-                              </TableCell>
-                              <TableCell className="text-right tabular-nums">
-                                {p.predictedQty !== null
-                                  ? `${formatQty(p.predictedQty, p.unit)} ${p.unit}`
-                                  : "—"}
-                              </TableCell>
-                              <TableCell className="text-right tabular-nums text-muted-foreground">
-                                {p.lastWeekActual !== null
-                                  ? `${formatQty(p.lastWeekActual, p.unit)} ${p.unit}`
-                                  : "—"}
-                              </TableCell>
-                              <TableCell className="text-right font-medium tabular-nums text-red-600">
-                                {rm(p.predictedRM ?? 0)}
-                              </TableCell>
-                              <TableCell className="text-sm text-muted-foreground">
-                                {p.suggestion}
-                              </TableCell>
-                            </TableRow>
-                          );
-                        })}
-                      </TableBody>
-                    </Table>
-                  </div>
-
-                  {noData.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-2 pt-2">
-                      <span className="text-sm text-muted-foreground">
-                        Not enough data ({noData.length}):
-                      </span>
-                      {noData.map((p) => (
-                        <Badge key={p.key} variant="secondary">
-                          {p.name}
-                        </Badge>
-                      ))}
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
             </>
           )}
         </>
