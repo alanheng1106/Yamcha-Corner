@@ -38,8 +38,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
           // on a card background, matching Alert variant="destructive".
           "--error-bg": "var(--card)",
           "--error-text": "var(--destructive)",
-          "--error-border":
-            "color-mix(in oklab, var(--destructive) 45%, transparent)",
+          "--error-border": "var(--border)",
           "--error-border-radius": "var(--radius)",
           "--error-icon-color": "var(--destructive)",
         } as React.CSSProperties
