@@ -25,6 +25,7 @@ import { Badge } from "@/components/ui/badge";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -421,11 +422,13 @@ export default function WastePage() {
                 <SelectValue placeholder="Search / select ingredient" />
               </SelectTrigger>
               <SelectContent>
-                {ingredients.map((i) => (
-                  <SelectItem key={i.id} value={i.id}>
-                    {i.name} ({i.unit})
-                  </SelectItem>
-                ))}
+                <SelectGroup>
+                  {ingredients.map((i) => (
+                    <SelectItem key={i.id} value={i.id}>
+                      {i.name} ({i.unit})
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
               </SelectContent>
             </Select>
           </div>
