@@ -71,9 +71,33 @@ export function aiModel(): string {
   return process.env.AI_MODEL ?? 'ilmu-glm-5.3'
 }
 
+// Models the chat route may accept from the client. Anything else falls
+// back to the configured default, so arbitrary model names never reach
+// the provider.
+export const ALLOWED_MODELS = [
+  'ilmu-glm-5.3',
+  'ilmu-glm-5.3-flash',
+  'ilmu-mini-v3.3',
+] as const
+
+export type ReasoningEffort = 'low' | 'medium' | 'high'
+
+export function resolveModel(requested: string | undefined): string {
+  return ALLOWED_MODELS.includes(requested as (typeof ALLOWED_MODELS)[number])
+    ? (requested as string)
+    : aiModel()
+}
+
+function effortOption(effort: ReasoningEffort | undefined) {
+  // OpenAI-compatible reasoning-effort parameter; providers that don't
+  // support it ignore unknown body fields.
+  return effort ? { reasoning_effort: effort } : {}
+}
+
 export async function createChatCompletion(
   messages: ChatMessage[],
-  tools: ToolDefinition[]
+  tools: ToolDefinition[],
+  options: { model?: string; effort?: ReasoningEffort } = {}
 ): Promise<ChatCompletionChoice[]> {
   const { baseUrl, apiKey } = requireConfig()
   const res = await fetch(`${baseUrl}/chat/completions`, {
@@ -83,8 +107,9 @@ export async function createChatCompletion(
       authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
-      model: aiModel(),
+      model: options.model ?? aiModel(),
       messages,
+      ...effortOption(options.effort),
       ...(tools.length > 0 ? { tools, tool_choice: 'auto' } : {}),
     }),
     // Tool rounds are fast; a stuck round should fail the request rather
@@ -100,7 +125,8 @@ export async function createChatCompletion(
 
 export async function* streamChatCompletion(
   messages: ChatMessage[],
-  tools: ToolDefinition[]
+  tools: ToolDefinition[],
+  options: { model?: string; effort?: ReasoningEffort } = {}
 ): AsyncGenerator<StreamDelta> {
   const { baseUrl, apiKey } = requireConfig()
   const res = await fetch(`${baseUrl}/chat/completions`, {
@@ -110,9 +136,10 @@ export async function* streamChatCompletion(
       authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
-      model: aiModel(),
+      model: options.model ?? aiModel(),
       messages,
       stream: true,
+      ...effortOption(options.effort),
       ...(tools.length > 0 ? { tools, tool_choice: 'auto' } : {}),
     }),
     signal: AbortSignal.timeout(120_000),

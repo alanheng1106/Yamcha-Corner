@@ -26,10 +26,18 @@ type StreamEvent =
   | { type: 'error'; message: string }
   | { type: 'done' }
 
+export type ChatModel = 'ilmu-glm-5.3' | 'ilmu-glm-5.3-flash' | 'ilmu-mini-v3.3'
+export type ChatEffort = 'low' | 'medium' | 'high'
+
 type UseChatOptions = {
   // Callback after a new conversation is created so the page can
   // refresh its thread list and stay on the right conversation.
   onConversationCreated?: (conversation: ChatConversation) => void
+}
+
+type SendMessageOptions = {
+  model?: ChatModel
+  effort?: ChatEffort
 }
 
 function localId(): string {
@@ -81,7 +89,7 @@ export function useChat({ onConversationCreated }: UseChatOptions = {}) {
   }, [])
 
   const sendMessage = useCallback(
-    async (text: string) => {
+    async (text: string, options: SendMessageOptions = {}) => {
       const trimmed = text.trim()
       if (trimmed === '' || isStreaming) return
 
@@ -144,7 +152,11 @@ export function useChat({ onConversationCreated }: UseChatOptions = {}) {
         const res = await fetch('/api/chat', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ messages: history }),
+          body: JSON.stringify({
+            messages: history,
+            model: options.model,
+            effort: options.effort,
+          }),
         })
         if (!res.ok || !res.body) {
           if (res.status === 401) {
@@ -254,3 +266,5 @@ export function useChat({ onConversationCreated }: UseChatOptions = {}) {
     sendMessage,
   }
 }
+
+export type ChatApi = ReturnType<typeof useChat>

@@ -3,8 +3,10 @@ import { createClient } from '@/lib/supabase/server'
 import {
   AiNotConfiguredError,
   createChatCompletion,
+  resolveModel,
   streamChatCompletion,
   type ChatMessage,
+  type ReasoningEffort,
   type ToolCall,
 } from '@/lib/ai/provider'
 import { buildChatTools, findChatTool } from '@/lib/ai/tools'
@@ -26,6 +28,8 @@ const MAX_INPUT_MESSAGES = 40
 
 type RequestBody = {
   messages?: { role: 'user' | 'assistant'; content: string }[]
+  model?: string
+  effort?: string
 }
 
 export async function POST(request: Request) {
@@ -56,6 +60,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'No messages provided' }, { status: 400 })
   }
 
+  // Client-requested model is allowlisted in resolveModel; effort is
+  // constrained to the three documented levels.
+  const model = resolveModel(body.model)
+  const effort: ReasoningEffort | undefined =
+    body.effort === 'low' || body.effort === 'medium' || body.effort === 'high'
+      ? body.effort
+      : undefined
+
   const { data: profile } = await supabase
     .from('profiles')
     .select('display_name, role')
@@ -70,7 +82,7 @@ export async function POST(request: Request) {
       }
 
       try {
-        await runConversation(history, profile, supabase, send)
+        await runConversation(history, profile, supabase, send, { model, effort })
       } catch (err) {
         if (err instanceof AiNotConfiguredError) {
           send({ type: 'error', message: err.message })
@@ -99,7 +111,8 @@ async function runConversation(
   history: { role: 'user' | 'assistant'; content: string }[],
   profile: { display_name: string | null; role: string | null } | null,
   supabase: Awaited<ReturnType<typeof createClient>>,
-  send: (event: Record<string, unknown>) => void
+  send: (event: Record<string, unknown>) => void,
+  options: { model?: string; effort?: ReasoningEffort }
 ) {
   const tools = buildChatTools(supabase)
   const definitions = tools.map((tool) => tool.definition)
@@ -125,7 +138,7 @@ async function runConversation(
   // streamed. Streaming responses whose deltas contain tool calls
   // degrade to a non-streaming retry below.
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
-    const choices = await createChatCompletion(messages, definitions)
+    const choices = await createChatCompletion(messages, definitions, options)
     const message = choices[0]?.message
     if (!message) throw new Error('AI provider returned no choices')
 
@@ -145,7 +158,7 @@ async function runConversation(
       await executeToolCall(call, tools, messages, send)
     }
 
-    const next = await createChatCompletion(messages, [])
+    const next = await createChatCompletion(messages, [], options)
     const answer = next[0]?.message?.content
     if (answer) {
       messages.push({ role: 'assistant', content: answer })
@@ -161,7 +174,7 @@ async function runConversation(
 
   // Tool budget exhausted — make one final call without tools and
   // stream whatever answer it produces.
-  for await (const delta of streamChatCompletion(messages, [])) {
+  for await (const delta of streamChatCompletion(messages, [], options)) {
     if (delta.text) send({ type: 'delta', text: delta.text })
   }
 }
