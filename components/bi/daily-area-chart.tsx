@@ -1,7 +1,7 @@
 'use client'
 
 import { TrendingDownIcon, TrendingUpIcon } from 'lucide-react'
-import { Area, AreaChart, CartesianGrid, XAxis } from 'recharts'
+import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 
 import {
   ChartContainer,
@@ -52,6 +52,8 @@ export function DailyAreaChart({
   currency = false,
   windowLabel = 'Last 30 days',
   height = 200,
+  showYAxis = true,
+  hideFooter = false,
   className,
   footerClassName,
 }: {
@@ -65,6 +67,8 @@ export function DailyAreaChart({
   currency?: boolean
   windowLabel?: string
   height?: number
+  showYAxis?: boolean
+  hideFooter?: boolean
   className?: string
   footerClassName?: string
 }) {
@@ -106,6 +110,17 @@ export function DailyAreaChart({
               minTickGap={24}
               tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }}
             />
+            {showYAxis && (
+              <YAxis
+                width={44}
+                tickLine={false}
+                axisLine={false}
+                tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }}
+                tickFormatter={(v: number) =>
+                  v >= 1000 ? `${(v / 1000).toFixed(1)}k` : String(v)
+                }
+              />
+            )}
             <ChartTooltip
               cursor={{ stroke: 'var(--muted-foreground)', strokeDasharray: '3 3' }}
               content={<ChartTooltipContent indicator="dot" hideLabel />}
@@ -138,19 +153,21 @@ export function DailyAreaChart({
             </defs>
             <Area
               dataKey="secondary"
-              type="natural"
+              type="monotone"
               fill="url(#dailyAreaSecondaryFill)"
               fillOpacity={0.4}
               stroke="var(--color-secondary)"
+              strokeWidth={2}
               stackId="a"
               isAnimationActive
             />
             <Area
               dataKey="primary"
-              type="natural"
+              type="monotone"
               fill="url(#dailyAreaPrimaryFill)"
               fillOpacity={0.4}
               stroke="var(--color-primary)"
+              strokeWidth={2}
               stackId="a"
               isAnimationActive
             />
@@ -208,20 +225,45 @@ export function DailyAreaChart({
             minTickGap={24}
             tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }}
           />
+          {showYAxis && (
+            <YAxis
+              width={44}
+              tickLine={false}
+              axisLine={false}
+              tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }}
+              tickFormatter={(v: number) =>
+                v >= 1000 ? `${(v / 1000).toFixed(1)}k` : String(v)
+              }
+            />
+          )}
           <ChartTooltip
             cursor={{ stroke: 'var(--muted-foreground)', strokeDasharray: '3 3' }}
-            content={<ChartTooltipContent indicator="dot" hideLabel />}
+            content={
+              <ChartTooltipContent
+                indicator="dot"
+                hideLabel
+                formatter={
+                  currency
+                    ? (v) => (
+                        <span className="font-medium tabular-nums">
+                          {fmt(Number(v))}
+                        </span>
+                      )
+                    : undefined
+                }
+              />
+            }
           />
           <defs>
             <linearGradient id="dailyAreaFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="var(--color-value)" stopOpacity={0.8} />
-              <stop offset="95%" stopColor="var(--color-value)" stopOpacity={0.1} />
+              <stop offset="5%" stopColor="var(--color-value)" stopOpacity={0.5} />
+              <stop offset="95%" stopColor="var(--color-value)" stopOpacity={0.03} />
             </linearGradient>
           </defs>
           <Area
             dataKey="value"
             name={valueLabel}
-            type="natural"
+            type="monotone"
             fill="url(#dailyAreaFill)"
             fillOpacity={0.4}
             stroke="var(--color-value)"
@@ -230,30 +272,32 @@ export function DailyAreaChart({
           />
         </AreaChart>
       </ChartContainer>
-      <div
-        className={`flex w-full items-start gap-2 pt-2 text-sm ${footerClassName ?? ''}`}
-      >
-        <div className="grid gap-2">
-          <div className="flex items-center gap-2 leading-none font-medium">
-            {changePct !== null ? (
-              <>
-                {changePct >= 0 ? 'Trending up' : 'Trending down'} by{' '}
-                {Math.abs(changePct).toFixed(1)}% vs prior week
-                {changePct >= 0 ? (
-                  <TrendingUpIcon className="h-4 w-4" />
-                ) : (
-                  <TrendingDownIcon className="h-4 w-4" />
-                )}
-              </>
-            ) : (
-              <>Total {fmt(total)}</>
-            )}
-          </div>
-          <div className="flex items-center gap-2 leading-none text-muted-foreground">
-            {windowLabel} · total {fmt(total)}
+      {!hideFooter && (
+        <div
+          className={`flex w-full items-start gap-2 pt-2 text-sm ${footerClassName ?? ''}`}
+        >
+          <div className="grid gap-2">
+            <div className="flex items-center gap-2 leading-none font-medium">
+              {changePct !== null ? (
+                <>
+                  {changePct >= 0 ? 'Trending up' : 'Trending down'} by{' '}
+                  {Math.abs(changePct).toFixed(1)}% vs prior week
+                  {changePct >= 0 ? (
+                    <TrendingUpIcon className="h-4 w-4" />
+                  ) : (
+                    <TrendingDownIcon className="h-4 w-4" />
+                  )}
+                </>
+              ) : (
+                <>Total {fmt(total)}</>
+              )}
+            </div>
+            <div className="flex items-center gap-2 leading-none text-muted-foreground">
+              {windowLabel} · total {fmt(total)}
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   )
 }

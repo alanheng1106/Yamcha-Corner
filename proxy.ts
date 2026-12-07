@@ -27,20 +27,32 @@ export async function proxy(request: NextRequest) {
     }
   )
 
-  // Refreshes the auth session cookie if it is stale. Must not be removed:
-  // expired sessions would otherwise never be renewed.
-  await supabase.auth.getUser()
+  // Refreshes the auth session cookie if it is stale, and avoids streaming
+  // protected dashboard shells to unauthenticated visitors before redirecting.
+  const { data: { user } } = await supabase.auth.getUser()
+  const { pathname } = request.nextUrl
+
+  if (!user && pathname !== '/login' && !pathname.startsWith('/api')) {
+    const loginUrl = new URL('/login', request.url)
+    const redirectResponse = NextResponse.redirect(loginUrl)
+    response.cookies.getAll().forEach((cookie) => {
+      redirectResponse.cookies.set(cookie)
+    })
+    return redirectResponse
+  }
 
   return response
 }
 
-export const matcher = [
-  /*
-   * Run on all paths except:
-   * - _next/static (static assets)
-   * - _next/image (image optimizer)
-   * - favicon.ico, svgs, images
-   * - Supabase REST/Realtime endpoints (shouldn't be proxied server-side)
-   */
-  '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)',
-]
+export const config = {
+  matcher: [
+    /*
+     * Run on all paths except:
+     * - _next/static (static assets)
+     * - _next/image (image optimizer)
+     * - favicon.ico, svgs, images
+     * - Supabase REST/Realtime endpoints (shouldn't be proxied server-side)
+     */
+    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)',
+  ],
+}

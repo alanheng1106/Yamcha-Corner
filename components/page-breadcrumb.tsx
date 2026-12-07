@@ -21,6 +21,8 @@ const LABELS: Record<string, string> = {
   inventory: 'Inventory',
   waste: 'Food Waste',
   purchasing: 'Purchasing',
+  expenses: 'Expenses',
+  chat: 'Chat',
   'waste-prediction': 'Waste Prediction',
   sales: 'Sales',
   analytics: 'Analytics',

@@ -3,6 +3,7 @@ import {
   ArrowRightIcon,
   CalendarClockIcon,
   CheckCircle2Icon,
+  ChevronRightIcon,
   CoinsIcon,
   ShoppingCartIcon,
   Trash2Icon,
@@ -104,6 +105,7 @@ export async function TodaySnapshot() {
             )}`
           : t('dashboard.noSalesToday'),
       icon: CoinsIcon,
+      iconClass: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
     },
     {
       title: t('dashboard.wasteCostToday'),
@@ -115,12 +117,17 @@ export async function TodaySnapshot() {
             )}`
           : t('dashboard.noWasteToday'),
       icon: Trash2Icon,
+      iconClass:
+        wasteCost > 0
+          ? 'bg-destructive/10 text-destructive'
+          : 'bg-muted text-muted-foreground',
     },
     {
       title: t('dashboard.transactionsToday'),
       value: String(transactions),
       sub: transactions > 0 ? t('dashboard.recordedViaPos') : t('dashboard.quietDay'),
       icon: ShoppingCartIcon,
+      iconClass: 'bg-primary/10 text-primary',
     },
   ]
 
@@ -132,10 +139,12 @@ export async function TodaySnapshot() {
             <CardTitle className="text-sm font-medium text-muted-foreground">
               {stat.title}
             </CardTitle>
-            <stat.icon className="size-4 text-muted-foreground" />
+            <div className={`flex size-8 items-center justify-center rounded-lg ${stat.iconClass}`}>
+              <stat.icon className="size-4" />
+            </div>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-semibold tabular-nums">{stat.value}</p>
+            <p className="text-3xl font-semibold tracking-tight tabular-nums">{stat.value}</p>
             <p className="mt-1 text-xs text-muted-foreground">{stat.sub}</p>
           </CardContent>
         </Card>
@@ -168,7 +177,29 @@ export async function SalesTrendCard() {
     value: Math.round(value * 100) / 100,
   }))
 
+  const values = [...days.values()]
+  const thisWeekSales = values.slice(7).reduce((a, b) => a + b, 0)
+  const lastWeekSales = values.slice(0, 7).reduce((a, b) => a + b, 0)
+  const totalSales = values.reduce((a, b) => a + b, 0)
   const hasData = points.some((p) => p.value > 0)
+
+  let delta: React.ReactNode = null
+  if (hasData && lastWeekSales > 0) {
+    const change = ((thisWeekSales - lastWeekSales) / lastWeekSales) * 100
+    const up = change >= 0
+    delta = (
+      <Badge
+        className={
+          up
+            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+            : 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300'
+        }
+      >
+        {up ? '+' : ''}
+        {Math.round(change)}% {t('dashboard.vsPriorWeek')}
+      </Badge>
+    )
+  }
 
   return (
     <Card>
@@ -177,21 +208,35 @@ export async function SalesTrendCard() {
         <CardAction>
           <Link
             href="/analytics"
-            className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+            className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
             {t('dashboard.viewAnalytics')} <ArrowRightIcon className="size-3" />
           </Link>
         </CardAction>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-3">
         {hasData ? (
-          <DailyAreaChart
-            points={points}
-            valueLabel={t('dashboard.revenueLabel')}
-            currency
-            windowLabel={t('dashboard.last14Days')}
-            height={220}
-          />
+          <>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-2xl font-semibold tabular-nums">
+                  {rm(totalSales)}
+                </p>
+                {delta}
+              </div>
+              <span className="text-xs text-muted-foreground">
+                {t('dashboard.last14Days')}
+              </span>
+            </div>
+            <DailyAreaChart
+              points={points}
+              valueLabel={t('dashboard.revenueLabel')}
+              currency
+              windowLabel={t('dashboard.last14Days')}
+              height={180}
+              hideFooter
+            />
+          </>
         ) : (
           <p className="py-8 text-center text-sm text-muted-foreground">
             {t('dashboard.noSales14')}
@@ -256,15 +301,30 @@ export async function WasteWeekCard() {
     <Card>
       <CardHeader>
         <CardTitle>{t('dashboard.wasteThisWeek')}</CardTitle>
-        <CardAction>{delta}</CardAction>
+        <CardAction>
+          <Link
+            href="/waste"
+            className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+          >
+            {t('dashboard.viewWaste')} <ArrowRightIcon className="size-3" />
+          </Link>
+        </CardAction>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-3">
         {hasData ? (
           <>
-            <p className="text-2xl font-semibold tabular-nums">
-              {rm(thisWeek)}
-            </p>
-            <WasteTrendChart points={points} height={170} />
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-2xl font-semibold tabular-nums">
+                  {rm(thisWeek)}
+                </p>
+                {delta}
+              </div>
+              <span className="text-xs text-muted-foreground">
+                {t('dashboard.last14Days')}
+              </span>
+            </div>
+            <WasteTrendChart points={points} height={180} />
           </>
         ) : (
           <p className="py-8 text-center text-sm text-muted-foreground">
@@ -324,16 +384,18 @@ export async function LowStockCard() {
           </div>
         ) : (
           low.map((item) => (
-            <div
+            <Link
               key={item.name}
-              className="flex items-center justify-between rounded-md px-2 py-1.5 text-sm hover:bg-muted/50"
+              href={`/inventory?search=${encodeURIComponent(item.name)}`}
+              className="group flex items-center justify-between gap-3 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <span className="truncate">{item.name}</span>
-              <span className="flex items-center gap-2 text-xs text-muted-foreground">
+              <span className="truncate font-medium">{item.name}</span>
+              <span className="flex shrink-0 items-center gap-2 text-xs tabular-nums text-muted-foreground">
                 {item.quantity} {item.unit} · {t('dashboard.reorder')} {item.reorderLevel}
                 <Badge variant="destructive">{t('dashboard.low')}</Badge>
+                <ChevronRightIcon className="size-3.5 opacity-0 transition-opacity group-hover:opacity-100" />
               </span>
-            </div>
+            </Link>
           ))
         )}
       </CardContent>
@@ -386,12 +448,13 @@ export async function ExpiryCard() {
           </div>
         ) : (
           rows.map((row) => (
-            <div
+            <Link
               key={row.name}
-              className="flex items-center justify-between rounded-md px-2 py-1.5 text-sm hover:bg-muted/50"
+              href={`/inventory?search=${encodeURIComponent(row.name)}`}
+              className="group flex items-center justify-between gap-3 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <span className="truncate">{row.name}</span>
-              <span className="flex items-center gap-2 text-xs text-muted-foreground">
+              <span className="truncate font-medium">{row.name}</span>
+              <span className="flex shrink-0 items-center gap-2 text-xs tabular-nums text-muted-foreground">
                 {row.expiry_date}
                 {row.daysLeft < 0 ? (
                   <Badge variant="destructive">{t('dashboard.expired')}</Badge>
@@ -401,8 +464,9 @@ export async function ExpiryCard() {
                     {t('dashboard.daysLeft')}
                   </Badge>
                 )}
+                <ChevronRightIcon className="size-3.5 opacity-0 transition-opacity group-hover:opacity-100" />
               </span>
-            </div>
+            </Link>
           ))
         )}
       </CardContent>
@@ -436,8 +500,12 @@ export function ChartCardSkeleton() {
       <CardHeader>
         <Skeleton className="h-5 w-28" />
       </CardHeader>
-      <CardContent>
-        <Skeleton className="h-52 w-full" />
+      <CardContent className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <Skeleton className="h-7 w-32" />
+          <Skeleton className="h-4 w-20" />
+        </div>
+        <Skeleton className="h-[180px] w-full" />
       </CardContent>
     </Card>
   )

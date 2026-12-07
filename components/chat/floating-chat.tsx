@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { usePathname } from 'next/navigation'
 import { MessagesSquareIcon, SparklesIcon, XIcon } from 'lucide-react'
 import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
@@ -13,9 +14,14 @@ import { useLanguage } from '@/components/i18n/language-provider'
 // assistant with conversation history.
 
 export function FloatingChat() {
+  const pathname = usePathname()
   const [open, setOpen] = useState(false)
   const chat = useChat()
   const { t } = useLanguage()
+
+  if (pathname === '/chat' || pathname.startsWith('/chat/')) {
+    return null
+  }
 
   return (
     <div className="pointer-events-none fixed inset-0 z-50 flex flex-col items-end justify-end p-4 sm:p-6">

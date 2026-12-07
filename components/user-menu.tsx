@@ -4,14 +4,12 @@ import { useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTheme } from 'next-themes'
 import {
-  BellIcon,
   CheckIcon,
   ChevronsUpDownIcon,
   LanguagesIcon,
   LogOutIcon,
   MoonIcon,
   SunIcon,
-  UserIcon,
 } from 'lucide-react'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
@@ -150,14 +148,6 @@ export function UserMenu({ user }: { user: AppUser }) {
                   ))}
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
-              <DropdownMenuItem disabled>
-                <UserIcon />
-                {t('user.account')}
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled>
-                <BellIcon />
-                {t('user.notifications')}
-              </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onClick={handleSignOut}>

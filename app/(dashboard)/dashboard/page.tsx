@@ -31,9 +31,6 @@ export default function Page() {
           <WelcomeHeading />
         </Suspense>
       </div>
-      <Suspense fallback={<DashboardCardsSkeleton />}>
-        <DashboardCards />
-      </Suspense>
       <Suspense fallback={<SectionRowSkeleton />}>
         <TodaySnapshot />
       </Suspense>
@@ -53,6 +50,9 @@ export default function Page() {
           <ExpiryCard />
         </Suspense>
       </div>
+      <Suspense fallback={<DashboardCardsSkeleton />}>
+        <DashboardCards />
+      </Suspense>
     </div>
   )
 }
@@ -63,9 +63,9 @@ async function WelcomeHeading() {
 
   return (
     <>
-      <h2 className="text-2xl font-semibold tracking-tight">
+      <h1 className="text-2xl font-semibold tracking-tight">
         {t('dashboard.welcome')}, {user.displayName.split(' ')[0]}
-      </h2>
+      </h1>
       <p className="text-sm text-muted-foreground">
         {t('dashboard.subtitle')}
       </p>

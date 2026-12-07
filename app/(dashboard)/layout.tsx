@@ -11,6 +11,8 @@ import { AppSidebar } from '@/components/app-sidebar'
 import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import { PageTransition } from '@/components/page-transition'
 import { FloatingChat } from '@/components/chat/floating-chat'
+import { ThemeToggle } from '@/components/theme-toggle'
+import { LanguageToggle } from '@/components/language-toggle'
 import { getCurrentUser } from '@/lib/auth'
 
 // Shared shell for every authenticated page: sidebar + inset header.
@@ -49,9 +51,15 @@ async function DashboardShell({ children }: { children: React.ReactNode }) {
             <SidebarTrigger className="-ml-1" />
             <Separator orientation="vertical" className="mr-2 !h-4" />
             <PageBreadcrumb />
+            <div className="ml-auto flex items-center gap-1">
+              <LanguageToggle />
+              <ThemeToggle />
+            </div>
           </header>
-          <main className="flex-1 p-6">
-            <PageTransition>{children}</PageTransition>
+          <main className="flex-1 p-4 sm:p-6">
+            <div className="mx-auto flex h-full w-full max-w-7xl flex-col">
+              <PageTransition>{children}</PageTransition>
+            </div>
           </main>
         </div>
       </SidebarInset>

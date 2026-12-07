@@ -73,8 +73,11 @@ export const ms: Dictionary = {
   'dashboard.last14Days': '14 hari terakhir',
   'dashboard.noSales14': 'Tiada jualan direkodkan dalam 14 hari terakhir.',
   'dashboard.wasteThisWeek': 'Sisa minggu ini',
+  'dashboard.viewWaste': 'Lihat sisa',
   'dashboard.vsLastWeek': 'vs minggu lepas',
+  'dashboard.vsPriorWeek': 'vs minggu sebelumnya',
   'dashboard.noWaste14': 'Tiada sisa direkodkan dalam 14 hari terakhir.',
+  'dashboard.catalogSummary': 'Ringkasan katalog',
   'dashboard.lowStock': 'Stok rendah',
   'dashboard.viewInventory': 'Lihat inventori',
   'dashboard.allStockHealthy': 'Semua tahap stok sihat.',
@@ -158,4 +161,28 @@ export const ms: Dictionary = {
   'alert.loadFailedOrders': 'Tidak dapat memuatkan pesanan pembelian',
   'chat.fallbackError':
     'Maaf — sesuatu bermasalah untuk menghubungi pembantu. Sila cuba lagi.',
+
+  // Analytics & AI Forecast
+  'analytics.title': 'Analitik',
+  'analytics.description':
+    'Jualan, ramalan, waktu puncak, kehabisan stok dan keuntungan daripada perkhidmatan BI.',
+  'analytics.biUnreachableTitle': 'Perkhidmatan analitik tidak dapat dicapai',
+  'analytics.biUnreachableDesc':
+    'API BI tidak memberi respons (ia berjalan berasingan daripada aplikasi). Mulakan secara setempat dengan uvicorn (services/bi-api) atau tetapkan BI_API_URL, kemudian muat semula halaman ini.',
+  'analytics.todayRevenue': 'Hasil hari ini',
+  'analytics.last7Days': '7 hari terakhir',
+  'analytics.netProfit30d': 'Untung bersih (30h)',
+  'analytics.profitForecast30d': 'Ramalan untung (30h)',
+  'analytics.salesByHour': 'Jualan mengikut jam',
+  'analytics.topProducts': 'Produk terlaris',
+  'analytics.next7DayForecast': 'Ramalan 7 hari akan datang',
+  'analytics.stockoutRanking': 'Kedudukan kehabisan stok',
+  'analytics.dailyExpensesVsProfit': 'Perbelanjaan vs untung harian',
+  'analytics.outlook30d': 'Unjuran 30 hari',
+  'forecast.title': 'Ramalan AI',
+  'forecast.description':
+    'Ramalan permintaan 30 hari, dimodelkan semula pada setiap permintaan: ML gradient-boosted bersaing dengan model statistik dan pengesahan walk-forward memilih pemenang bagi setiap produk.',
+  'forecast.emptyTitle': 'Tiada sejarah boleh diramal lagi',
+  'forecast.emptyDesc':
+    'Rekodkan jualan untuk beberapa hari dan ramalan akan dipaparkan di sini. Model memerlukan sekurang-kurangnya satu hari jualan bagi setiap produk.',
 }

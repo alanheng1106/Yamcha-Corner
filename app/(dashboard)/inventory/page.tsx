@@ -125,7 +125,7 @@ function ExpiryCell({ date }: { date: string | null }) {
   const expiry = new Date(date + "T00:00:00");
   const daysLeft = Math.ceil((expiry.getTime() - Date.now()) / 86400000);
   if (daysLeft < 0) return <Badge variant="destructive">Expired</Badge>;
-  if (daysLeft <= 7) return <Badge className="bg-amber-100 text-amber-800">{daysLeft}d left</Badge>;
+  if (daysLeft <= 7) return <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">{daysLeft}d left</Badge>;
   return <span>{date}</span>;
 }
 
@@ -137,6 +137,13 @@ export default function InventoryPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const q = new URLSearchParams(window.location.search).get("search");
+      if (q) setSearch(q);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
   const [page, setPage] = useState(1);
   const [sortColumn, setSortColumn] = useState<string | null>(null);
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");

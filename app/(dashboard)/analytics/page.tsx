@@ -29,6 +29,7 @@ import { HourlyBarChart } from '@/components/bi/hourly-bar-chart'
 import { DailyAreaChart } from '@/components/bi/daily-area-chart'
 import { AreaChart } from '@/components/bi/area-chart'
 import { fetchBi } from '@/lib/bi'
+import { getDictionary } from '@/lib/i18n/server'
 
 export const metadata = { title: 'Analytics | Yamcha Corner' }
 
@@ -123,10 +124,16 @@ const TREND_META = {
 export default function Page() {
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Analytics"
-        description="Sales, forecasts, peak hours, stockouts and profit from the BI service."
-      />
+      <Suspense
+        fallback={
+          <div className="mb-6 space-y-2">
+            <Skeleton className="h-8 w-36" />
+            <Skeleton className="h-4 w-80" />
+          </div>
+        }
+      >
+        <AnalyticsHeader />
+      </Suspense>
       <Suspense fallback={<AnalyticsSkeleton />}>
         <AnalyticsContent />
       </Suspense>
@@ -134,10 +141,21 @@ export default function Page() {
   )
 }
 
+async function AnalyticsHeader() {
+  const { t } = await getDictionary()
+  return (
+    <PageHeader
+      title={t('analytics.title')}
+      description={t('analytics.description')}
+    />
+  )
+}
+
 async function AnalyticsContent() {
   // Request-time rendering: the date range and API calls must not be
   // captured into the static prerender shell (Cache Components).
   await io()
+  const { t } = await getDictionary()
 
   // One shared date range: last 30 days. Requests run in parallel; each
   // degrades independently so one failing endpoint never blanks the page.
@@ -163,8 +181,8 @@ async function AnalyticsContent() {
     return (
       <EmptyState
         icon={ServerOffIcon}
-        title="Analytics service unreachable"
-        description="The BI API is not responding (it runs separately from the app). Start it locally with uvicorn (services/bi-api) or set BI_API_URL, then reload this page."
+        title={t('analytics.biUnreachableTitle')}
+        description={t('analytics.biUnreachableDesc')}
       />
     )
   }
@@ -175,13 +193,35 @@ async function AnalyticsContent() {
         sales={sales.data}
         profit={profit.data}
         forecast={profitForecast.data?.prediction ?? null}
+        labels={{
+          todayRevenue: t('analytics.todayRevenue'),
+          last7Days: t('analytics.last7Days'),
+          netProfit30d: t('analytics.netProfit30d'),
+          profitForecast30d: t('analytics.profitForecast30d'),
+        }}
       />
-      <PeakHoursSection peak={peak.data} />
-      <ForecastSection forecast={forecast.data} />
-      <StockoutsSection ranking={stockouts.data?.ranking ?? []} />
+      <PeakHoursSection
+        peak={peak.data}
+        labels={{
+          salesByHour: t('analytics.salesByHour'),
+          topProducts: t('analytics.topProducts'),
+        }}
+      />
+      <ForecastSection
+        forecast={forecast.data}
+        title={t('analytics.next7DayForecast')}
+      />
+      <StockoutsSection
+        ranking={stockouts.data?.ranking ?? []}
+        title={t('analytics.stockoutRanking')}
+      />
       <ProfitSection
         profit={profit.data}
         prediction={profitForecast.data?.prediction ?? null}
+        labels={{
+          dailyExpensesVsProfit: t('analytics.dailyExpensesVsProfit'),
+          outlook30d: t('analytics.outlook30d'),
+        }}
       />
     </div>
   )
@@ -193,14 +233,21 @@ function KpiRow({
   sales,
   profit,
   forecast,
+  labels,
 }: {
   sales: SalesSummary | null
   profit: ProfitSummary | null
   forecast: ProfitForecast | null
+  labels: {
+    todayRevenue: string
+    last7Days: string
+    netProfit30d: string
+    profitForecast30d: string
+  }
 }) {
   const stats = [
     {
-      title: "Today's revenue",
+      title: labels.todayRevenue,
       value: sales ? myr(sales.today.revenue) : '—',
       sub: sales
         ? `${sales.revenue_change_pct >= 0 ? '+' : ''}${sales.revenue_change_pct}% vs yesterday`
@@ -208,19 +255,19 @@ function KpiRow({
       icon: BanknoteIcon,
     },
     {
-      title: 'Last 7 days',
+      title: labels.last7Days,
       value: sales ? myr(sales.last_7_days.revenue) : '—',
       sub: sales ? `${sales.last_7_days.transactions} transactions` : undefined,
       icon: ShoppingBasketIcon,
     },
     {
-      title: 'Net profit (30d)',
+      title: labels.netProfit30d,
       value: profit ? myr(profit.totals.net_profit) : '—',
       sub: profit ? `from ${myr(profit.totals.revenue)} revenue` : undefined,
       icon: WalletIcon,
     },
     {
-      title: 'Profit forecast (30d)',
+      title: labels.profitForecast30d,
       value: forecast ? myr(forecast.predicted_net_profit) : '—',
       sub: forecast ? `predicted from ${myr(forecast.predicted_revenue)} revenue` : undefined,
       icon: TrendingUpIcon,
@@ -249,7 +296,13 @@ function KpiRow({
   )
 }
 
-function PeakHoursSection({ peak }: { peak: PeakHoursData | null }) {
+function PeakHoursSection({
+  peak,
+  labels,
+}: {
+  peak: PeakHoursData | null
+  labels: { salesByHour: string; topProducts: string }
+}) {
   const branchPeak = peak?.branch_peak_hour
   const top = peak?.products?.[0]
   const wew = peak?.weekday_weekend
@@ -258,7 +311,7 @@ function PeakHoursSection({ peak }: { peak: PeakHoursData | null }) {
     <div className="grid gap-4 lg:grid-cols-3">
       <Card className="lg:col-span-2">
         <CardHeader>
-          <CardTitle>Sales by hour</CardTitle>
+          <CardTitle>{labels.salesByHour}</CardTitle>
           <CardDescription>
             {top ? `Busiest product: ${top.product_name}` : 'No hourly sales in range'}
             {branchPeak
@@ -282,7 +335,7 @@ function PeakHoursSection({ peak }: { peak: PeakHoursData | null }) {
 
       <Card>
         <CardHeader>
-          <CardTitle>Top products</CardTitle>
+          <CardTitle>{labels.topProducts}</CardTitle>
           <CardDescription>By units sold in the last 30 days</CardDescription>
         </CardHeader>
         <CardContent>
@@ -315,13 +368,19 @@ function PeakHoursSection({ peak }: { peak: PeakHoursData | null }) {
   )
 }
 
-function ForecastSection({ forecast }: { forecast: ForecastData | null }) {
+function ForecastSection({
+  forecast,
+  title,
+}: {
+  forecast: ForecastData | null
+  title: string
+}) {
   const products = forecast?.products ?? []
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Next 7-day forecast</CardTitle>
+        <CardTitle>{title}</CardTitle>
         <CardDescription>
           Per-product daily quantity, modelled with Holt-Winters (or a
           moving-average fallback on short history).
@@ -374,11 +433,17 @@ function ForecastSection({ forecast }: { forecast: ForecastData | null }) {
   )
 }
 
-function StockoutsSection({ ranking }: { ranking: StockoutRanking[] }) {
+function StockoutsSection({
+  ranking,
+  title,
+}: {
+  ranking: StockoutRanking[]
+  title: string
+}) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Stockout ranking</CardTitle>
+        <CardTitle>{title}</CardTitle>
         <CardDescription>
           Products ranked by how often they ran out in the last 30 days.
         </CardDescription>
@@ -435,9 +500,11 @@ function StockoutsSection({ ranking }: { ranking: StockoutRanking[] }) {
 function ProfitSection({
   profit,
   prediction,
+  labels,
 }: {
   profit: ProfitSummary | null
   prediction: ProfitForecast | null
+  labels: { dailyExpensesVsProfit: string; outlook30d: string }
 }) {
   const daily = profit?.periods?.daily ?? []
   const t = profit?.totals
@@ -446,7 +513,7 @@ function ProfitSection({
     <div className="grid gap-4 lg:grid-cols-3">
       <Card className="lg:col-span-3 xl:col-span-2">
         <CardHeader>
-          <CardTitle>Daily expenses vs profit</CardTitle>
+          <CardTitle>{labels.dailyExpensesVsProfit}</CardTitle>
           <CardDescription>
             Last 30 days, from recorded sales and expenses
           </CardDescription>
@@ -475,7 +542,7 @@ function ProfitSection({
 
       <Card>
         <CardHeader>
-          <CardTitle>30-day outlook</CardTitle>
+          <CardTitle>{labels.outlook30d}</CardTitle>
           <CardDescription>Predicted next month</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">

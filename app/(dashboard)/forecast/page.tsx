@@ -21,6 +21,7 @@ import {
 import { Progress } from '@/components/ui/progress'
 import { AreaChart } from '@/components/bi/area-chart'
 import { fetchBi } from '@/lib/bi'
+import { getDictionary } from '@/lib/i18n/server'
 
 export const metadata = { title: 'AI Forecast | Yamcha Corner' }
 
@@ -71,10 +72,16 @@ function dayLabel(day: string) {
 export default function Page() {
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="AI Forecast"
-        description="30-day demand forecast, re-modelled on every request: gradient-boosted ML competes with statistical models and walk-forward validation picks the winner per product."
-      />
+      <Suspense
+        fallback={
+          <div className="mb-6 space-y-2">
+            <Skeleton className="h-8 w-36" />
+            <Skeleton className="h-4 w-96" />
+          </div>
+        }
+      >
+        <ForecastHeader />
+      </Suspense>
       <Suspense fallback={<ForecastSkeleton />}>
         <ForecastContent />
       </Suspense>
@@ -82,10 +89,21 @@ export default function Page() {
   )
 }
 
+async function ForecastHeader() {
+  const { t } = await getDictionary()
+  return (
+    <PageHeader
+      title={t('forecast.title')}
+      description={t('forecast.description')}
+    />
+  )
+}
+
 async function ForecastContent() {
   // Request-time rendering: the date range and API call must not be
   // captured into the static prerender shell (Cache Components).
   await io()
+  const { t } = await getDictionary()
 
   // Full history (capped at 150 days) so the ML model has the long
   // window it needs: with only 30 days it never enters the competition.
@@ -98,8 +116,8 @@ async function ForecastContent() {
     return (
       <EmptyState
         icon={ServerOffIcon}
-        title="Analytics service unreachable"
-        description="The BI API is not responding (it runs separately from the app). Start it locally with uvicorn (services/bi-api) or set BI_API_URL, then reload this page."
+        title={t('analytics.biUnreachableTitle')}
+        description={t('analytics.biUnreachableDesc')}
       />
     )
   }
@@ -110,8 +128,8 @@ async function ForecastContent() {
     return (
       <EmptyState
         icon={SparklesIcon}
-        title="No forecastable history yet"
-        description="Record sales for a few days and the forecast will appear here. The model needs at least one day of sales per product."
+        title={t('forecast.emptyTitle')}
+        description={t('forecast.emptyDesc')}
       />
     )
   }

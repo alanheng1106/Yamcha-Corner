@@ -70,8 +70,11 @@ export const en = {
   'dashboard.last14Days': 'Last 14 days',
   'dashboard.noSales14': 'No sales recorded in the last 14 days.',
   'dashboard.wasteThisWeek': 'Waste this week',
+  'dashboard.viewWaste': 'View waste',
   'dashboard.vsLastWeek': 'vs last week',
+  'dashboard.vsPriorWeek': 'vs prior week',
   'dashboard.noWaste14': 'No waste recorded in the last 14 days.',
+  'dashboard.catalogSummary': 'Workspace catalog',
   'dashboard.lowStock': 'Low stock',
   'dashboard.viewInventory': 'View inventory',
   'dashboard.allStockHealthy': 'All stock levels healthy.',
@@ -155,6 +158,30 @@ export const en = {
   'alert.loadFailedOrders': 'Could not load purchase orders',
   'chat.fallbackError':
     'Sorry — something went wrong reaching the assistant. Please try again.',
+
+  // Analytics & AI Forecast
+  'analytics.title': 'Analytics',
+  'analytics.description':
+    'Sales, forecasts, peak hours, stockouts and profit from the BI service.',
+  'analytics.biUnreachableTitle': 'Analytics service unreachable',
+  'analytics.biUnreachableDesc':
+    'The BI API is not responding (it runs separately from the app). Start it locally with uvicorn (services/bi-api) or set BI_API_URL, then reload this page.',
+  'analytics.todayRevenue': "Today's revenue",
+  'analytics.last7Days': 'Last 7 days',
+  'analytics.netProfit30d': 'Net profit (30d)',
+  'analytics.profitForecast30d': 'Profit forecast (30d)',
+  'analytics.salesByHour': 'Sales by hour',
+  'analytics.topProducts': 'Top products',
+  'analytics.next7DayForecast': 'Next 7-day forecast',
+  'analytics.stockoutRanking': 'Stockout ranking',
+  'analytics.dailyExpensesVsProfit': 'Daily expenses vs profit',
+  'analytics.outlook30d': '30-day outlook',
+  'forecast.title': 'AI Forecast',
+  'forecast.description':
+    '30-day demand forecast, re-modelled on every request: gradient-boosted ML competes with statistical models and walk-forward validation picks the winner per product.',
+  'forecast.emptyTitle': 'No forecastable history yet',
+  'forecast.emptyDesc':
+    'Record sales for a few days and the forecast will appear here. The model needs at least one day of sales per product.',
 } as const
 
 export type Dictionary = Record<keyof typeof en, string>
