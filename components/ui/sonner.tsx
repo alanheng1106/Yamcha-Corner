@@ -2,7 +2,7 @@
 
 import { useTheme } from "next-themes"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
-import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
+import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, AlertCircleIcon, Loader2Icon } from "lucide-react"
 
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme = "system" } = useTheme()
@@ -22,7 +22,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
           <TriangleAlertIcon className="size-4" />
         ),
         error: (
-          <OctagonXIcon className="size-4" />
+          <AlertCircleIcon className="size-4" />
         ),
         loading: (
           <Loader2Icon className="size-4 animate-spin" />
@@ -34,6 +34,14 @@ const Toaster = ({ ...props }: ToasterProps) => {
           "--normal-text": "var(--popover-foreground)",
           "--normal-border": "var(--border)",
           "--border-radius": "var(--radius)",
+          // Destructive-alert styling for error toasts: red text and border
+          // on a card background, matching Alert variant="destructive".
+          "--error-bg": "var(--card)",
+          "--error-text": "var(--destructive)",
+          "--error-border":
+            "color-mix(in oklab, var(--destructive) 45%, transparent)",
+          "--error-border-radius": "var(--radius)",
+          "--error-icon-color": "var(--destructive)",
         } as React.CSSProperties
       }
       toastOptions={{
