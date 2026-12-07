@@ -27,6 +27,14 @@ export type ChatMessage =
       tool_calls: ToolCall[]
     }
   | { role: 'tool'; tool_call_id: string; content: string }
+  | {
+      // Vision turn: user message with image data URLs attached.
+      role: 'user'
+      content: Array<
+        | { type: 'text'; text: string }
+        | { type: 'image_url'; image_url: { url: string } }
+      >
+    }
 
 export type ToolCall = {
   id: string
@@ -71,14 +79,34 @@ export function aiModel(): string {
   return process.env.AI_MODEL ?? 'ilmu-glm-5.3'
 }
 
+// Vision-capable model used when a message carries images.
+export const VISION_MODEL = 'ilmu-vision-v1.3'
+
+// Builds the multipart user content for an image-bearing turn.
+// images are validated data URLs by the time they reach here.
+export function visionUserContent(
+  text: string,
+  images: string[]
+): Array<
+  | { type: 'text'; text: string }
+  | { type: 'image_url'; image_url: { url: string } }
+> {
+  return [
+    { type: 'text', text },
+    ...images.map((url) => ({
+      type: 'image_url' as const,
+      image_url: { url },
+    })),
+  ]
+}
+
 // Models the chat route may accept from the client. Anything else falls
 // back to the configured default, so arbitrary model names never reach
 // the provider.
 export const ALLOWED_MODELS = [
   'ilmu-glm-5.3',
   'ilmu-glm-5.3-flash',
-  'ilmu-mini-v3.3',
-] as const
+  'ilmu-mini-v3.3',] as const
 
 export type ReasoningEffort = 'low' | 'medium' | 'high'
 

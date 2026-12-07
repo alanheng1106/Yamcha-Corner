@@ -2,12 +2,15 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import {
   AiNotConfiguredError,
+  VISION_MODEL,
   createChatCompletion,
   resolveModel,
   streamChatCompletion,
+  visionUserContent,
   type ChatMessage,
   type ReasoningEffort,
   type ToolCall,
+  type ToolDefinition,
 } from '@/lib/ai/provider'
 import { buildChatTools, findChatTool } from '@/lib/ai/tools'
 
@@ -25,11 +28,34 @@ import { buildChatTools, findChatTool } from '@/lib/ai/tools'
 
 const MAX_TOOL_ROUNDS = 5
 const MAX_INPUT_MESSAGES = 40
+const MAX_IMAGES_PER_MESSAGE = 4
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024
+const DATA_URL_PATTERN = /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/
 
 type RequestBody = {
   messages?: { role: 'user' | 'assistant'; content: string }[]
   model?: string
   effort?: string
+  // Image attachments for the LAST user message, as data URLs.
+  images?: unknown[]
+}
+
+// Server-side validation of attachment data URLs: right prefix, allowed
+// MIME, bounded count and decoded size.
+function sanitizeImages(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return []
+  return raw
+    .filter(
+      (item): item is string =>
+        typeof item === 'string' && DATA_URL_PATTERN.test(item)
+    )
+    .filter((url) => {
+      // base64 decodes to ~3/4 of its length; a quick upper bound check
+      // avoids decoding megabytes just to reject them.
+      const base64Length = url.length - url.indexOf(',') - 1
+      return (base64Length * 3) / 4 <= MAX_IMAGE_BYTES
+    })
+    .slice(0, MAX_IMAGES_PER_MESSAGE)
 }
 
 export async function POST(request: Request) {
@@ -67,6 +93,9 @@ export async function POST(request: Request) {
     body.effort === 'low' || body.effort === 'medium' || body.effort === 'high'
       ? body.effort
       : undefined
+  // Attachments apply to the newest user message only.
+  const images = sanitizeImages(body.images)
+  const useVision = images.length > 0
 
   const { data: profile } = await supabase
     .from('profiles')
@@ -82,7 +111,11 @@ export async function POST(request: Request) {
       }
 
       try {
-        await runConversation(history, profile, supabase, send, { model, effort })
+        await runConversation(history, profile, supabase, send, {
+          model: useVision ? VISION_MODEL : model,
+          effort,
+          images,
+        })
       } catch (err) {
         if (err instanceof AiNotConfiguredError) {
           send({ type: 'error', message: err.message })
@@ -112,10 +145,9 @@ async function runConversation(
   profile: { display_name: string | null; role: string | null } | null,
   supabase: Awaited<ReturnType<typeof createClient>>,
   send: (event: Record<string, unknown>) => void,
-  options: { model?: string; effort?: ReasoningEffort }
+  options: { model?: string; effort?: ReasoningEffort; images: string[] }
 ) {
-  const tools = buildChatTools(supabase)
-  const definitions = tools.map((tool) => tool.definition)
+  const definitions = buildChatTools(supabase).map((tool) => tool.definition)
 
   const systemPrompt = [
     'You are the assistant built into Yamcha Corner, a dashboard for a Malaysian food business.',
@@ -133,10 +165,66 @@ async function runConversation(
     ...history.map((m) => ({ role: m.role, content: m.content })),
   ]
 
+  // Image turns: replace the newest user message with multipart vision
+  // content. Tools are skipped for the vision call (the vision model's
+  // job is to describe the image; follow-up text turns get tools back).
+  const images = options.images
+  if (images.length > 0) {
+    const lastUserIdx = findLastIndex(messages, (m) => m.role === 'user')
+    if (lastUserIdx !== -1) {
+      const lastUser = messages[lastUserIdx]
+      const text =
+        typeof lastUser.content === 'string' ? lastUser.content : ''
+      messages[lastUserIdx] = {
+        role: 'user',
+        content: visionUserContent(
+          text === '' ? 'Please look at the attached image(s).' : text,
+          images
+        ),
+      }
+    }
+  }
+
   // Tool-call rounds use non-streaming completions so the full
   // tool_calls array is available at once; the final text answer is
   // streamed. Streaming responses whose deltas contain tool calls
   // degrade to a non-streaming retry below.
+  const toolDefinitions = images.length > 0 ? [] : definitions
+  try {
+    await answerConversation(messages, toolDefinitions, options, send, supabase)
+  } catch (err) {
+    if (images.length === 0) throw err
+    // Vision call failed: retry text-only so the user still gets an
+    // answer, with an honest note that the image couldn't be seen.
+    for (const chunk of chunkText(
+      'I could not read the attached image(s), so here is my best text-only answer.\n\n'
+    )) {
+      send({ type: 'delta', text: chunk })
+    }
+    const textMessages: ChatMessage[] = [
+      messages[0], // system prompt
+      ...history.map((m) => ({ role: m.role, content: m.content })),
+    ]
+    await answerConversation(
+      textMessages,
+      definitions,
+      { model: undefined, effort: options.effort },
+      send,
+      supabase
+    )
+  }
+}
+
+// Shared answer path: tool-call rounds + the final streamed answer.
+// tools are constructed per-call (they close over the supabase client).
+async function answerConversation(
+  messages: ChatMessage[],
+  definitions: ToolDefinition[],
+  options: { model?: string; effort?: ReasoningEffort },
+  send: (event: Record<string, unknown>) => void,
+  supabase: Awaited<ReturnType<typeof createClient>>
+) {
+  const tools = buildChatTools(supabase)
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
     const choices = await createChatCompletion(messages, definitions, options)
     const message = choices[0]?.message
@@ -224,4 +312,16 @@ function chunkText(text: string): string[] {
     chunks.push(text.slice(i, i + size))
   }
   return chunks
+}
+
+// Last index matching predicate, or -1 (Array.prototype.findLastIndex
+// equivalent kept simple for older TS lib targets).
+function findLastIndex<T>(
+  items: T[],
+  predicate: (item: T) => boolean
+): number {
+  for (let i = items.length - 1; i >= 0; i--) {
+    if (predicate(items[i])) return i
+  }
+  return -1
 }

@@ -12,6 +12,8 @@ export type ChatUiMessage = {
   id: string
   role: 'user' | 'assistant'
   content: string
+  // Data URLs of images attached to user messages.
+  images?: string[]
 }
 
 export type ChatConversation = {
@@ -38,6 +40,7 @@ type UseChatOptions = {
 type SendMessageOptions = {
   model?: ChatModel
   effort?: ChatEffort
+  images?: string[]
 }
 
 function localId(): string {
@@ -63,7 +66,7 @@ export function useChat({ onConversationCreated }: UseChatOptions = {}) {
     async (id: string) => {
       const { data, error } = await supabase
         .from('chat_messages')
-        .select('id, role, content, created_at')
+        .select('id, role, content, attachments, created_at')
         .eq('conversation_id', id)
         .order('created_at', { ascending: true })
       if (error) {
@@ -75,6 +78,10 @@ export function useChat({ onConversationCreated }: UseChatOptions = {}) {
           id: row.id,
           role: row.role,
           content: row.content,
+          images:
+            row.attachments && row.attachments.length > 0
+              ? row.attachments
+              : undefined,
         }))
       )
       setConversationId(id)
@@ -91,12 +98,14 @@ export function useChat({ onConversationCreated }: UseChatOptions = {}) {
   const sendMessage = useCallback(
     async (text: string, options: SendMessageOptions = {}) => {
       const trimmed = text.trim()
-      if (trimmed === '' || isStreaming) return
+      const hasImages = (options.images?.length ?? 0) > 0
+      if ((trimmed === '' && !hasImages) || isStreaming) return
 
       const userMessage: ChatUiMessage = {
         id: localId(),
         role: 'user',
         content: trimmed,
+        images: options.images && options.images.length > 0 ? options.images : undefined,
       }
       const assistantId = localId()
       setMessages((prev) => [
@@ -115,7 +124,7 @@ export function useChat({ onConversationCreated }: UseChatOptions = {}) {
           const { data: created, error: createError } = await supabase
             .from('chat_conversations')
             .insert({
-              title: trimmed.slice(0, 60),
+              title: (trimmed === '' ? 'Image' : trimmed).slice(0, 60),
               user_id: (await supabase.auth.getUser()).data.user?.id ?? '',
             })
             .select('id, title, updated_at')
@@ -131,6 +140,7 @@ export function useChat({ onConversationCreated }: UseChatOptions = {}) {
           conversation_id: convId,
           role: 'user',
           content: trimmed,
+          attachments: userMessage.images ?? [],
         })
         if (insertError) {
           toast.error('Chat message not saved', { description: insertError.message })
@@ -156,6 +166,7 @@ export function useChat({ onConversationCreated }: UseChatOptions = {}) {
             messages: history,
             model: options.model,
             effort: options.effort,
+            images: options.images,
           }),
         })
         if (!res.ok || !res.body) {

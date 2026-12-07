@@ -608,6 +608,7 @@ export interface Database {
           conversation_id: string
           role: ChatRole
           content: string
+          attachments: string[]
           created_at: string
         },
         {
@@ -615,6 +616,7 @@ export interface Database {
           conversation_id: string
           role: ChatRole
           content: string
+          attachments?: string[]
           created_at?: string
         },
         {
@@ -622,6 +624,7 @@ export interface Database {
           conversation_id?: string
           role?: ChatRole
           content?: string
+          attachments?: string[]
           created_at?: string
         },
         [

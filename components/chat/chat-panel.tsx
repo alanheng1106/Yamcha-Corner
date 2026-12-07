@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Streamdown } from 'streamdown'
 import {
   ArrowUpIcon,
@@ -9,8 +9,12 @@ import {
   ChevronDownIcon,
   CopyIcon,
   Loader2Icon,
+  PaperclipIcon,
+  ScanEyeIcon,
+  XIcon,
 } from 'lucide-react'
 import { cn } from 'cn'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
   Bubble,
@@ -93,6 +97,10 @@ const EFFORTS: { value: ChatEffort; label: string }[] = [
   { value: 'high', label: 'High' },
 ]
 
+const MAX_IMAGES = 4
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024
+const IMAGE_MIME_PATTERN = /^data:image\/(?:png|jpeg|webp|gif);base64,/
+
 export function ChatPanel({
   className,
   chat,
@@ -104,13 +112,61 @@ export function ChatPanel({
   const [draft, setDraft] = useState('')
   const [model, setModel] = useState<ChatModel>('ilmu-glm-5.3')
   const [effort, setEffort] = useState<ChatEffort>('medium')
+  const [attachments, setAttachments] = useState<string[]>([])
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   function submit() {
-    const text = draft
-    if (text.trim() === '' || isStreaming) return
+    if (isStreaming) return
+    if (draft.trim() === '' && attachments.length === 0) return
     setDraft('')
-    void sendMessage(text, { model, effort })
+    const images = attachments
+    setAttachments([])
+    void sendMessage(draft, { model, effort, images })
   }
+
+  function pickFiles(files: FileList | null) {
+    if (!files) return
+    const accepted: File[] = []
+    let rejected = 0
+    for (const file of Array.from(files)) {
+      if (attachments.length + accepted.length >= MAX_IMAGES) {
+        rejected++
+        continue
+      }
+      if (file.size > MAX_IMAGE_BYTES) {
+        rejected++
+        continue
+      }
+      accepted.push(file)
+    }
+    if (rejected > 0) {
+      toast.error('Some files were not attached', {
+        description: `Up to ${MAX_IMAGES} images, 5 MB each (PNG, JPEG, WebP, GIF).`,
+      })
+    }
+    // File → data URL: the model and persistence both want base64.
+    Promise.all(
+      accepted.map(
+        (file) =>
+          new Promise<string>((resolve, reject) => {
+            const reader = new FileReader()
+            reader.onload = () => resolve(reader.result as string)
+            reader.onerror = () => reject(new Error('read failed'))
+            reader.readAsDataURL(file)
+          })
+      )
+    )
+      .then((dataUrls) => {
+        const valid = dataUrls.filter((url) => IMAGE_MIME_PATTERN.test(url))
+        setAttachments((prev) => [...prev, ...valid].slice(0, MAX_IMAGES))
+      })
+      .catch(() => {
+        toast.error('Could not read the selected image')
+      })
+  }
+
+  const isVacant = messages.length === 0 && !isStreaming
+  const hasAttachments = attachments.length > 0
 
   return (
     <div
@@ -123,7 +179,7 @@ export function ChatPanel({
         <MessageScroller className="flex min-h-0 flex-1 flex-col">
           <MessageScrollerViewport>
             <MessageScrollerContent role="log" aria-live="polite">
-              {messages.length === 0 && !isStreaming ? (
+              {isVacant ? (
                 <div className="flex flex-1 flex-col items-center justify-center gap-3 py-8 text-center text-muted-foreground">
                   <BotIcon className="size-8 text-primary/60" />
                   <div className="space-y-1">
@@ -135,22 +191,6 @@ export function ChatPanel({
                       inventory, waste or expenses — I&apos;ll pull the numbers
                       for you.
                     </p>
-                  </div>
-                  <div className="scrollbar-none flex w-full max-w-md scroll-fade-x gap-2 overflow-x-auto overscroll-x-contain px-4">
-                    {SUGGESTIONS.map((suggestion) => (
-                      <Button
-                        key={suggestion}
-                        variant="outline"
-                        size="sm"
-                        className="shrink-0"
-                        disabled={isStreaming}
-                        onClick={() =>
-                          void sendMessage(suggestion, { model, effort })
-                        }
-                      >
-                        {suggestion}
-                      </Button>
-                    ))}
                   </div>
                 </div>
               ) : (
@@ -179,6 +219,55 @@ export function ChatPanel({
       </MessageScrollerProvider>
 
       <div className="border-t p-3">
+        {isVacant && (
+          <div className="scrollbar-none mb-2 flex scroll-fade-x gap-2 overflow-x-auto overscroll-x-contain">
+            {SUGGESTIONS.map((suggestion) => (
+              <Button
+                key={suggestion}
+                variant="outline"
+                size="sm"
+                className="shrink-0"
+                disabled={isStreaming}
+                onClick={() =>
+                  void sendMessage(suggestion, { model, effort })
+                }
+              >
+                {suggestion}
+              </Button>
+            ))}
+          </div>
+        )}
+
+        {hasAttachments && (
+          <div className="mb-2 flex flex-wrap gap-2">
+            {attachments.map((url, index) => (
+              <div
+                key={index}
+                className="group/attachment relative size-16 overflow-hidden rounded-md border"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element -- data URL, not a remote image */}
+                <img
+                  src={url}
+                  alt={`Attachment ${index + 1}`}
+                  className="size-full object-cover"
+                />
+                <button
+                  type="button"
+                  className="absolute top-0.5 right-0.5 rounded-full bg-background/80 p-0.5 opacity-0 transition-opacity group-hover/attachment:opacity-100"
+                  onClick={() =>
+                    setAttachments((prev) =>
+                      prev.filter((_, i) => i !== index)
+                    )
+                  }
+                  aria-label={`Remove attachment ${index + 1}`}
+                >
+                  <XIcon className="size-3" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
         <InputGroup>
           <InputGroupTextarea
             value={draft}
@@ -195,76 +284,122 @@ export function ChatPanel({
             disabled={isStreaming}
           />
           <InputGroupAddon align="block-end">
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button variant="ghost" size="sm" aria-label="Select model">
-                    <span className="font-normal text-muted-foreground">
-                      {MODELS.find((m) => m.value === model)?.label}
-                    </span>
-                    <ChevronDownIcon />
-                  </Button>
-                }
-              />
-              <DropdownMenuContent align="start" className="w-52">
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel>Model</DropdownMenuLabel>
-                  <DropdownMenuRadioGroup
-                    value={model}
-                    onValueChange={(value) =>
-                      setModel(value as ChatModel)
-                    }
-                  >
-                    {MODELS.map((m) => (
-                      <DropdownMenuRadioItem
-                        key={m.value}
-                        value={m.value}
-                        closeOnClick
-                      >
-                        <div className="flex flex-col">
-                          <span>{m.label}</span>
-                          <span className="text-xs text-muted-foreground">
-                            {m.hint}
-                          </span>
-                        </div>
-                      </DropdownMenuRadioItem>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              multiple
+              className="hidden"
+              onChange={(e) => {
+                pickFiles(e.target.files)
+                e.target.value = ''
+              }}
+              aria-label="Attach images"
+            />
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isStreaming || attachments.length >= MAX_IMAGES}
+              aria-label="Attach images"
+            >
+              <PaperclipIcon />
+            </Button>
 
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button variant="ghost" size="sm" aria-label="Select effort">
-                    <span className="font-normal text-muted-foreground">
-                      Effort: {effort}
-                    </span>
-                    <ChevronDownIcon />
-                  </Button>
-                }
-              />
-              <DropdownMenuContent align="start" className="w-40">
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel>Reasoning effort</DropdownMenuLabel>
-                  <DropdownMenuRadioGroup
-                    value={effort}
-                    onValueChange={(value) => setEffort(value as ChatEffort)}
-                  >
-                    {EFFORTS.map((e) => (
-                      <DropdownMenuRadioItem
-                        key={e.value}
-                        value={e.value}
-                        closeOnClick
+            {hasAttachments ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled
+                aria-label="Vision model will be used"
+              >
+                <ScanEyeIcon className="size-3.5" />
+                <span className="font-normal text-muted-foreground">
+                  vision
+                </span>
+              </Button>
+            ) : (
+              <>
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label="Select model"
                       >
-                        {e.label}
-                      </DropdownMenuRadioItem>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
+                        <span className="font-normal text-muted-foreground">
+                          {MODELS.find((m) => m.value === model)?.label}
+                        </span>
+                        <ChevronDownIcon />
+                      </Button>
+                    }
+                  />
+                  <DropdownMenuContent align="start" className="w-52">
+                    <DropdownMenuGroup>
+                      <DropdownMenuLabel>Model</DropdownMenuLabel>
+                      <DropdownMenuRadioGroup
+                        value={model}
+                        onValueChange={(value) => setModel(value as ChatModel)}
+                      >
+                        {MODELS.map((m) => (
+                          <DropdownMenuRadioItem
+                            key={m.value}
+                            value={m.value}
+                            closeOnClick
+                          >
+                            <div className="flex flex-col">
+                              <span>{m.label}</span>
+                              <span className="text-xs text-muted-foreground">
+                                {m.hint}
+                              </span>
+                            </div>
+                          </DropdownMenuRadioItem>
+                        ))}
+                      </DropdownMenuRadioGroup>
+                    </DropdownMenuGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label="Select effort"
+                      >
+                        <span className="font-normal text-muted-foreground">
+                          Effort: {effort}
+                        </span>
+                        <ChevronDownIcon />
+                      </Button>
+                    }
+                  />
+                  <DropdownMenuContent align="start" className="w-40">
+                    <DropdownMenuGroup>
+                      <DropdownMenuLabel>Reasoning effort</DropdownMenuLabel>
+                      <DropdownMenuRadioGroup
+                        value={effort}
+                        onValueChange={(value) =>
+                          setEffort(value as ChatEffort)
+                        }
+                      >
+                        {EFFORTS.map((e) => (
+                          <DropdownMenuRadioItem
+                            key={e.value}
+                            value={e.value}
+                            closeOnClick
+                          >
+                            {e.label}
+                          </DropdownMenuRadioItem>
+                        ))}
+                      </DropdownMenuRadioGroup>
+                    </DropdownMenuGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </>
+            )}
 
             <span className="flex-1" />
 
@@ -272,7 +407,9 @@ export function ChatPanel({
               variant="default"
               size="icon-sm"
               onClick={submit}
-              disabled={isStreaming || draft.trim() === ''}
+              disabled={
+                isStreaming || (draft.trim() === '' && !hasAttachments)
+              }
               aria-label="Send message"
             >
               {isStreaming ? (
@@ -299,9 +436,24 @@ function Turn({ message }: { message: ChatUiMessage }) {
       <MessageScrollerItem messageId={message.id} scrollAnchor>
         <Message align="end">
           <MessageContent>
-            <Bubble align="end" variant="muted">
-              <BubbleContent>{message.content}</BubbleContent>
-            </Bubble>
+            {message.images && message.images.length > 0 && (
+              <div className="flex max-w-[80%] flex-wrap justify-end gap-2">
+                {message.images.map((url, index) => (
+                  // eslint-disable-next-line @next/next/no-img-element -- data URL thumbnail
+                  <img
+                    key={index}
+                    src={url}
+                    alt={`Attached image ${index + 1}`}
+                    className="size-20 rounded-md border object-cover"
+                  />
+                ))}
+              </div>
+            )}
+            {message.content !== '' && (
+              <Bubble align="end" variant="muted">
+                <BubbleContent>{message.content}</BubbleContent>
+              </Bubble>
+            )}
           </MessageContent>
         </Message>
       </MessageScrollerItem>
