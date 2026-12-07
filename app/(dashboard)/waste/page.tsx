@@ -520,7 +520,7 @@ export default function WastePage() {
       </div>
 
       {loading ? (
-        <TableSkeleton columns={6} />
+        <TableSkeleton columns={5} />
       ) : records.length === 0 ? (
         <EmptyState
           icon={Trash2Icon}
@@ -544,7 +544,6 @@ export default function WastePage() {
                   <SortableTableHead column="quantity" label="Quantity" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} align="right" />
                   <SortableTableHead column="reason" label="Reason" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} />
                   <SortableTableHead column="estimated_cost" label="RM Value" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} align="right" />
-                  <TableHead>Source</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -569,11 +568,6 @@ export default function WastePage() {
                     </TableCell>
                     <TableCell className="text-right tabular-nums text-destructive">
                       {rm(Number(r.estimated_cost))}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={r.data_source === "real" ? "outline" : "secondary"}>
-                        {r.data_source}
-                      </Badge>
                     </TableCell>
                   </TableRow>
                 ))}
