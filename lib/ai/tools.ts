@@ -145,16 +145,20 @@ export function buildChatTools(supabase: SupabaseServerClient): ChatTool[] {
         },
       },
       execute: async () => {
+        // PostgREST can't compare two columns (quantity <= reorder_level),
+        // so fetch rows and filter in code.
         const { data, error } = await supabase
           .from('inventory')
           .select(
             'quantity, reorder_level, updated_at, ingredients (name, unit), branches (name)'
           )
-          .filter('quantity', 'lte', 'reorder_level')
           .order('quantity', { ascending: true })
-          .limit(50)
+          .limit(200)
         if (error) return { error: error.message }
-        return truncateForModel({ data })
+        const low = (data ?? []).filter(
+          (row) => Number(row.quantity) <= Number(row.reorder_level)
+        )
+        return truncateForModel({ count: low.length, data: low.slice(0, 50) })
       },
     },
     {
