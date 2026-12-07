@@ -104,7 +104,6 @@ type DraftLine = {
 };
 
 type FetchedData = {
-  role: "owner" | "staff" | "judge" | null;
   orders: OrderRow[];
   items: ItemRow[];
   suppliers: Supplier[];
@@ -142,7 +141,6 @@ function fmtQty(qty: number) {
 // setState synchronously — same pattern as the expenses page) ----
 
 type FetchedSetters = {
-  setRole: (r: FetchedData["role"]) => void;
   setOrders: (rows: OrderRow[]) => void;
   setItems: (rows: ItemRow[]) => void;
   setSuppliers: (rows: Supplier[]) => void;
@@ -157,7 +155,6 @@ type FetchedSetters = {
 async function loadPurchasingData(): Promise<FetchedData> {
   const client = createClient();
   const [
-    { data: { user } },
     { data: ordData, error: ordError },
     { data: itemData, error: itemError },
     { data: supData, error: supError },
@@ -165,7 +162,6 @@ async function loadPurchasingData(): Promise<FetchedData> {
     { data: invData, error: invError },
     { data: movData, error: movError },
   ] = await Promise.all([
-    client.auth.getUser(),
     client
       .from("purchase_orders")
       .select(
@@ -192,16 +188,6 @@ async function loadPurchasingData(): Promise<FetchedData> {
       .gte("created_at", new Date(Date.now() - 7 * 86400_000).toISOString())
       .limit(5000),
   ]);
-
-  let role: FetchedData["role"] = null;
-  if (user) {
-    const { data: profile } = await client
-      .from("profiles")
-      .select("role")
-      .eq("id", user.id)
-      .single();
-    role = (profile?.role as FetchedData["role"]) ?? "staff";
-  }
 
   const ingredients = (ingData ?? []) as Ingredient[];
   const inventory = (invData ?? []) as Inventory[];
@@ -235,7 +221,6 @@ async function loadPurchasingData(): Promise<FetchedData> {
   if (movError) toast.error("Could not load usage", { description: movError.message });
 
   return {
-    role,
     orders: (ordData ?? []) as OrderRow[],
     items: (itemData ?? []) as ItemRow[],
     suppliers: (supData ?? []) as Supplier[],
@@ -249,7 +234,6 @@ async function loadPurchasingData(): Promise<FetchedData> {
 
 export default function PurchasingPage() {
   const { t } = useLanguage()
-  const [role, setRole] = useState<"owner" | "staff" | "judge" | null>(null);
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [items, setItems] = useState<ItemRow[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
@@ -268,7 +252,6 @@ export default function PurchasingPage() {
 
   const setters = useMemo(
     () => ({
-      setRole,
       setOrders,
       setItems,
       setSuppliers,
@@ -285,7 +268,6 @@ export default function PurchasingPage() {
   const fetchData = useCallback(() => {
     return loadPurchasingData()
       .then((data) => {
-        setters.setRole(data.role);
         setters.setError(data.ordersError);
         setters.setOrders(data.orders);
         setters.setItems(data.items);
@@ -302,8 +284,6 @@ export default function PurchasingPage() {
   useEffect(() => {
     void fetchData();
   }, [fetchData]);
-
-  const isOwner = role === "owner";
 
   // ---- derived ----
 
@@ -637,8 +617,7 @@ export default function PurchasingPage() {
             </Table>
           </div>
 
-          {isOwner && (
-            <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2">
               {order.status === "draft" && (
                 <>
                   <Button size="sm" onClick={() => openReview(order)}>
@@ -672,8 +651,7 @@ export default function PurchasingPage() {
                   Mark Delivered (updates stock)
                 </Button>
               )}
-            </div>
-          )}
+          </div>
 
           <details className="text-xs text-muted-foreground">
             <summary className="cursor-pointer select-none">Message to supplier</summary>
@@ -692,12 +670,10 @@ export default function PurchasingPage() {
         title="Smart Purchasing"
         description="AI drafts supplier orders when stock runs low; the owner reviews, approves and tracks delivery."
       >
-        {isOwner && (
-          <Button onClick={handleGenerateDrafts} disabled={generating || loading}>
-            <SparklesIcon className="size-4" />
-            {generating ? "Drafting…" : "Generate Draft Orders"}
-          </Button>
-        )}
+        <Button onClick={handleGenerateDrafts} disabled={generating || loading}>
+          <SparklesIcon className="size-4" />
+          {generating ? "Drafting…" : "Generate Draft Orders"}
+        </Button>
       </PageHeader>
 
       {error && (
@@ -778,12 +754,8 @@ export default function PurchasingPage() {
             {pending.length === 0 ? (
               <EmptyState
                 icon={ShoppingCartIcon}
-                title={isOwner ? "No pending orders" : "No pending orders to approve"}
-                description={
-                  isOwner
-                    ? "Tap 'Generate Draft Orders' — the AI groups low-stock items into one draft per supplier."
-                    : "Drafts created by owners will appear here for approval."
-                }
+                title="No pending orders"
+                description="Tap 'Generate Draft Orders' — the AI groups low-stock items into one draft per supplier."
               />
             ) : (
               <div className="grid gap-4 lg:grid-cols-2">

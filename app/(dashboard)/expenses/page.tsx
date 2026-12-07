@@ -340,7 +340,7 @@ export default function ExpensesPage() {
   const [rSaving, setRSaving] = useState(false);
   const [generating, setGenerating] = useState(false);
 
-  const isOwner = role === "owner";
+  // Open access: every authenticated user manages expenses (role kept for display only).
 
   const setters = useMemo<FetchedSetters>(
     () => ({
@@ -552,7 +552,7 @@ export default function ExpensesPage() {
   // owners auto-generate on page load
   const didAutoGenerate = useRef(false);
   useEffect(() => {
-    if (!isOwner || loading || didAutoGenerate.current) return;
+    if (loading || didAutoGenerate.current) return;
     didAutoGenerate.current = true;
     generateRecurring(undefined)
       .then((created) => {
@@ -562,7 +562,7 @@ export default function ExpensesPage() {
         }
       })
       .catch(() => {});
-  }, [isOwner, loading, fetchData]);
+  }, [loading, fetchData]);
 
   // ---- expense dialog handlers ----
 
@@ -763,12 +763,10 @@ export default function ExpensesPage() {
         title="Expenses"
         description="Track operating expenses, ingredient purchases, and monthly recurring costs."
       >
-        {isOwner && (
-          <Button onClick={() => openExpenseDialog("new")}>
-            <PlusIcon data-icon="icon" />
-            Add Expense
-          </Button>
-        )}
+        <Button onClick={() => openExpenseDialog("new")}>
+          <PlusIcon data-icon="icon" />
+          Add Expense
+        </Button>
       </PageHeader>
 
       {error && (
@@ -909,7 +907,7 @@ export default function ExpensesPage() {
         <EmptyState
           icon={WalletIcon}
           title="No expenses yet"
-          description={isOwner ? "Add your first expense with the button above." : "Expenses recorded by owners will appear here."}
+          description="Add your first expense with the button above."
         />
       ) : filtered.length === 0 ? (
         <EmptyState
@@ -927,7 +925,7 @@ export default function ExpensesPage() {
                   <SortableTableHead column="category" label="Category" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} />
                   <TableHead>Description</TableHead>
                   <SortableTableHead column="amount" label="Amount (RM)" sortColumn={sortColumn} sortDirection={sortDirection} onSort={handleSort} align="right" />
-                  {isOwner && <TableHead className="w-12" />}
+                  <TableHead className="w-12" />
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -955,9 +953,8 @@ export default function ExpensesPage() {
                     <TableCell className="text-right tabular-nums">
                       {formatRM(Number(r.amount))}
                     </TableCell>
-                    {isOwner && (
-                      <TableCell>
-                        <RowActions
+                    <TableCell>
+                      <RowActions
                           label={`Expense ${formatRM(Number(r.amount))}`}
                           actions={[
                             { label: "Edit", onSelect: () => openExpenseDialog(r) },
@@ -968,8 +965,7 @@ export default function ExpensesPage() {
                             },
                           ]}
                         />
-                      </TableCell>
-                    )}
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -1045,9 +1041,8 @@ export default function ExpensesPage() {
         </Card>
       )}
 
-      {/* Recurring templates (owner only) */}
-      {isOwner && (
-        <Card>
+      {/* Recurring templates */}
+      <Card>
           <CardHeader className="flex-row items-center justify-between space-y-0 pb-0">
             <div>
               <CardTitle className="flex items-center gap-2">
@@ -1152,7 +1147,6 @@ export default function ExpensesPage() {
             )}
           </CardContent>
         </Card>
-      )}
 
       {/* Add / edit expense dialog */}
       <Dialog open={expenseDialog !== null} onOpenChange={(open) => !open && setExpenseDialog(null)}>
