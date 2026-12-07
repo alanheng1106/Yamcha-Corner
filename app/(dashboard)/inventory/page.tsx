@@ -41,6 +41,16 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { useLanguage } from '@/components/i18n/language-provider'
 
 type Ingredient = {
@@ -142,6 +152,8 @@ export default function InventoryPage() {
   const [editing, setEditing] = useState<Ingredient | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [ingSaving, setIngSaving] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Ingredient | null>(null);
+  const [deletePending, setDeletePending] = useState(false);
 
   const [historyOpen, setHistoryOpen] = useState(false);
 
@@ -404,14 +416,20 @@ export default function InventoryPage() {
     fetchData();
   }
 
-  async function handleDelete(ingredient: Ingredient) {
-    if (!confirm(`Delete "${ingredient.name}"? This also removes its inventory and recipe links.`)) {
-      return;
-    }
+  function handleDelete(ingredient: Ingredient) {
+    setDeleteTarget(ingredient);
+  }
+
+  async function confirmDelete() {
+    const ingredient = deleteTarget;
+    if (!ingredient) return;
+    setDeletePending(true);
     const { error: deleteError } = await createClient()
       .from("ingredients")
       .delete()
       .eq("id", ingredient.id);
+    setDeletePending(false);
+    setDeleteTarget(null);
     if (deleteError) {
       toast.error("Could not delete ingredient", { description: deleteError.message });
       return;
@@ -747,6 +765,36 @@ export default function InventoryPage() {
           )}
         </DialogContent>
       </Dialog>
+
+      <AlertDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete "{deleteTarget?.name}"?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This also removes its inventory records and recipe links. This action cannot be
+              undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deletePending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={deletePending}
+              onClick={(e) => {
+                e.preventDefault();
+                confirmDelete();
+              }}
+            >
+              {deletePending ? "Deleting…" : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

@@ -31,6 +31,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "@/components/ui/combobox";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { useLanguage } from '@/components/i18n/language-provider'
@@ -124,6 +132,10 @@ export default function WastePage() {
   const [wasteDate, setWasteDate] = useState(todayISO());
   const [saving, setSaving] = useState(false);
   const [loggedAt, setLoggedAt] = useState<string | null>(null);
+  const ingredientItems = useMemo(
+    () => ingredients.map((i) => ({ value: i.id, label: `${i.name} (${i.unit})` })),
+    [ingredients]
+  );
   const branchIdRef = useRef<string | null>(null);
 
   const [search, setSearch] = useState("");
@@ -411,28 +423,27 @@ export default function WastePage() {
         <div className="grid grid-cols-1 items-end gap-3 md:grid-cols-5">
           <div className="space-y-1.5 md:col-span-2">
             <Label htmlFor="waste-ingredient">Ingredient</Label>
-            <Select
+            <Combobox
               value={ingredientId}
               onValueChange={(v) => setIngredientId(v ?? "")}
-              items={ingredients.map((i) => ({
-                value: i.id,
-                label: `${i.name} (${i.unit})`,
-              }))}
+              items={ingredientItems}
             >
-              <SelectTrigger className="w-full" id="waste-ingredient">
-                <SelectValue placeholder="Search / select ingredient" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  <SelectLabel>Ingredients</SelectLabel>
-                  {ingredients.map((i) => (
-                    <SelectItem key={i.id} value={i.id}>
-                      {i.name} ({i.unit})
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
+              <ComboboxInput
+                id="waste-ingredient"
+                placeholder="Search / select ingredient"
+                className="w-full"
+              />
+              <ComboboxContent>
+                <ComboboxEmpty>No ingredients found.</ComboboxEmpty>
+                <ComboboxList>
+                  {(item) => (
+                    <ComboboxItem key={item.value} value={item.value}>
+                      {item.label}
+                    </ComboboxItem>
+                  )}
+                </ComboboxList>
+              </ComboboxContent>
+            </Combobox>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="waste-qty">

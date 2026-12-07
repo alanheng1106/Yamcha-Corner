@@ -28,6 +28,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { useLanguage } from '@/components/i18n/language-provider'
@@ -304,6 +305,7 @@ export default function PurchasingPage() {
   const history = orders.filter(
     (o) => o.status === "delivered" || o.status === "rejected" || o.status === "cancelled"
   );
+  const deliveredCount = orders.filter((o) => o.status === "delivered").length;
 
   // ---- draft generation ----
   // The AI logic: for each low-stock ingredient, project 7-day need from
@@ -682,6 +684,36 @@ export default function PurchasingPage() {
           <AlertTitle>{t('alert.loadFailedOrders')}</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
+      )}
+
+      {!loading && orders.length > 0 && (
+        <Card>
+          <CardContent className="flex flex-wrap items-center gap-x-6 gap-y-3">
+            <div className="min-w-[220px] flex-1">
+              <div className="mb-1.5 flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">Orders fully processed</span>
+                <span className="font-medium tabular-nums">
+                  {deliveredCount}/{orders.length}
+                </span>
+              </div>
+              <Progress value={(deliveredCount / orders.length) * 100} />
+            </div>
+            <div className="flex gap-4 text-sm">
+              <span>
+                <span className="font-medium tabular-nums">{pending.length}</span>{" "}
+                <span className="text-muted-foreground">draft</span>
+              </span>
+              <span>
+                <span className="font-medium tabular-nums">{active.length}</span>{" "}
+                <span className="text-muted-foreground">in progress</span>
+              </span>
+              <span>
+                <span className="font-medium tabular-nums">{history.length}</span>{" "}
+                <span className="text-muted-foreground">closed</span>
+              </span>
+            </div>
+          </CardContent>
+        </Card>
       )}
 
       {loading ? (

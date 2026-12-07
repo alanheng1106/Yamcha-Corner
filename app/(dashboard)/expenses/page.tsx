@@ -49,6 +49,8 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog,
@@ -900,6 +902,13 @@ export default function ExpensesPage() {
         </Card>
       </div>
 
+      {/* History tabs: operating expenses vs ingredient purchases */}
+      <Tabs defaultValue="expenses">
+        <TabsList>
+          <TabsTrigger value="expenses">Operating Expenses</TabsTrigger>
+          <TabsTrigger value="ingredients">Ingredient Purchases</TabsTrigger>
+        </TabsList>
+        <TabsContent value="expenses">
       {/* Table */}
       {loading ? (
         <TableSkeleton columns={5} />
@@ -982,6 +991,8 @@ export default function ExpensesPage() {
         </div>
       )}
 
+        </TabsContent>
+        <TabsContent value="ingredients">
       {/* Ingredient purchases, separated from operating expenses and
           grouped by supplier (they are COGS, not operating costs) */}
       {!loading && stats.ingredientRows.length > 0 && (
@@ -1040,6 +1051,8 @@ export default function ExpensesPage() {
           </CardContent>
         </Card>
       )}
+        </TabsContent>
+      </Tabs>
 
       {/* Recurring templates */}
       <Card>
@@ -1115,9 +1128,16 @@ export default function ExpensesPage() {
                         <TableCell className="text-right tabular-nums">{formatRM(Number(r.amount))}</TableCell>
                         <TableCell className="text-right tabular-nums">{r.day_of_month}</TableCell>
                         <TableCell>
-                          <Badge variant={r.is_active ? "secondary" : "outline"}>
-                            {r.is_active ? "Active" : "Paused"}
-                          </Badge>
+                          <div className="flex items-center gap-2">
+                            <Switch
+                              checked={r.is_active}
+                              onCheckedChange={(checked) => void handleToggleRecurring({ ...r, is_active: checked })}
+                              aria-label={r.is_active ? "Pause template" : "Resume template"}
+                            />
+                            <span className="text-xs text-muted-foreground">
+                              {r.is_active ? "Active" : "Paused"}
+                            </span>
+                          </div>
                         </TableCell>
                         <TableCell className="whitespace-nowrap">
                           {r.last_generated_month ? `${r.last_generated_month.slice(0, 7)} month` : "Never"}

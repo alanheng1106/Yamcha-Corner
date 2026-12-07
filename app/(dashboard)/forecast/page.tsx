@@ -12,6 +12,13 @@ import { EmptyState } from '@/components/empty-state'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@/components/ui/accordion'
+import { Progress } from '@/components/ui/progress'
 import { AreaChart } from '@/components/bi/area-chart'
 import { fetchBi } from '@/lib/bi'
 
@@ -197,14 +204,30 @@ async function ForecastContent() {
               {p.method === 'ml_gbm' &&
                 p.feature_importances &&
                 Object.keys(p.feature_importances).length > 0 && (
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Top features:{' '}
-                    {Object.entries(p.feature_importances)
-                      .sort((a, b) => b[1] - a[1])
-                      .slice(0, 3)
-                      .map(([name]) => name)
-                      .join(', ')}
-                  </p>
+                  <Accordion className="mt-2">
+                    <AccordionItem value="features" className="border-none">
+                      <AccordionTrigger className="text-xs text-muted-foreground">
+                        Top features
+                      </AccordionTrigger>
+                      <AccordionContent>
+                        <ul className="space-y-1">
+                          {Object.entries(p.feature_importances)
+                            .sort((a, b) => b[1] - a[1])
+                            .map(([name, weight]) => (
+                              <li key={name} className="flex items-center gap-2 text-xs">
+                                <span className="w-36 shrink-0 truncate text-muted-foreground">
+                                  {name}
+                                </span>
+                                <Progress value={weight * 100} className="h-1.5 flex-1" />
+                                <span className="tabular-nums text-muted-foreground">
+                                  {Math.round(weight * 100)}%
+                                </span>
+                              </li>
+                            ))}
+                        </ul>
+                      </AccordionContent>
+                    </AccordionItem>
+                  </Accordion>
                 )}
             </CardContent>
           </Card>

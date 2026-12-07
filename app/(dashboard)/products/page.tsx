@@ -32,6 +32,16 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { useLanguage } from '@/components/i18n/language-provider'
 
 type Product = {
@@ -68,6 +78,8 @@ export default function ProductsPage() {
   const [editing, setEditing] = useState<Product | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
+  const [deletePending, setDeletePending] = useState(false);
 
   const fetchData = useCallback(async () => {
     setError(null);
@@ -193,12 +205,20 @@ export default function ProductsPage() {
       );
       return;
     }
-    if (!confirm(`Delete "${product.name}"?`)) return;
+    setDeleteTarget(product);
+  }
+
+  async function confirmDelete() {
+    const product = deleteTarget;
+    if (!product) return;
+    setDeletePending(true);
 
     const { error: deleteError } = await createClient()
       .from("products")
       .delete()
       .eq("id", product.id);
+    setDeletePending(false);
+    setDeleteTarget(null);
     if (deleteError) {
       toast.error("Could not delete product", { description: deleteError.message });
       return;
@@ -391,6 +411,35 @@ export default function ProductsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete "{deleteTarget?.name}"?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently removes the product. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deletePending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={deletePending}
+              onClick={(e) => {
+                e.preventDefault();
+                confirmDelete();
+              }}
+            >
+              {deletePending ? "Deleting…" : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
