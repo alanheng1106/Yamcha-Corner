@@ -27,6 +27,7 @@ import {
   SelectContent,
   SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -423,6 +424,7 @@ export default function WastePage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
+                  <SelectLabel>Ingredients</SelectLabel>
                   {ingredients.map((i) => (
                     <SelectItem key={i.id} value={i.id}>
                       {i.name} ({i.unit})
