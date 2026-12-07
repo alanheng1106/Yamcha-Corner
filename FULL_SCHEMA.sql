@@ -437,6 +437,7 @@ as $$
 $$;
 
 -- Trigger: recipe rows change -> recalc that product
+drop trigger if exists product_ingredients_recalc on public.product_ingredients;
 drop function if exists public.trg_recalc_recipe();
 create or replace function public.trg_recalc_recipe()
 returns trigger
@@ -458,6 +459,7 @@ on public.product_ingredients
 for each row execute function public.trg_recalc_recipe();
 
 -- Trigger: ingredient cost changes -> recalc every product using it
+drop trigger if exists ingredients_cost_recalc on public.ingredients;
 drop function if exists public.trg_recalc_ingredient_cost();
 create or replace function public.trg_recalc_ingredient_cost()
 returns trigger
@@ -678,6 +680,7 @@ create table if not exists public.profiles (
   updated_at timestamptz not null default now()
 );
 
+drop trigger if exists on_auth_user_created on auth.users;
 drop function if exists public.handle_new_user();
 create or replace function public.handle_new_user()
 returns trigger
