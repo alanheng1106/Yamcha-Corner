@@ -40,6 +40,7 @@ import {
   ComboboxList,
 } from "@/components/ui/combobox";
 import { toast } from "sonner";
+import { friendlyDbError } from "@/lib/friendly-errors";
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { useLanguage } from '@/components/i18n/language-provider'
 
@@ -166,9 +167,9 @@ export default function WastePage() {
 
     if (recError) setError(recError.message);
     else setRecords(recData ?? []);
-    if (ingError) toast.error("Could not load ingredients", { description: ingError.message });
+    if (ingError) toast.error("Could not load ingredients", { description: friendlyDbError(ingError, 'Something went wrong. Please try again.') });
     else setIngredients(ingData ?? []);
-    if (prodError) toast.error("Could not load products", { description: prodError.message });
+    if (prodError) toast.error("Could not load products", { description: friendlyDbError(prodError, 'Something went wrong. Please try again.') });
     else setProducts(prodData ?? []);
     setLoading(false);
   }, []);
@@ -212,7 +213,7 @@ export default function WastePage() {
       p_waste_date: wasteDate,
     });
     if (rpcError) {
-      toast.error("Could not log waste", { description: rpcError.message });
+      toast.error("Could not log waste", { description: friendlyDbError(rpcError, 'Something went wrong. Please try again.') });
       return false;
     }
     return true;

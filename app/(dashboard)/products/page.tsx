@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
+import { friendlyDbError } from "@/lib/friendly-errors";
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import {
   AlertDialog,
@@ -187,7 +188,7 @@ export default function ProductsPage() {
       : await createClient().from("products").insert(payload);
 
     if (saveError) {
-      toast.error("Could not save product", { description: saveError.message });
+      toast.error("Could not save product", { description: friendlyDbError(saveError, "Check the values and try again.") });
       setSaving(false);
       return;
     }
@@ -220,7 +221,7 @@ export default function ProductsPage() {
     setDeletePending(false);
     setDeleteTarget(null);
     if (deleteError) {
-      toast.error("Could not delete product", { description: deleteError.message });
+      toast.error("Could not delete product", { description: friendlyDbError(deleteError, "Try again in a moment.") });
       return;
     }
     toast.success("Product deleted");
@@ -233,7 +234,7 @@ export default function ProductsPage() {
       .update({ is_active: !product.is_active })
       .eq("id", product.id);
     if (toggleError) {
-      toast.error("Could not update product", { description: toggleError.message });
+      toast.error("Could not update product", { description: friendlyDbError(toggleError, "Try again in a moment.") });
       return;
     }
     toast.success(product.is_active ? "Product deactivated" : "Product activated");

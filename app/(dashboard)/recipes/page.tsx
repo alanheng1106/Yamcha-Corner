@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
+import { friendlyDbError } from "@/lib/friendly-errors";
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import {
   AlertDialog,
@@ -138,7 +139,7 @@ export default function RecipesPage() {
 
     if (prodError) setError(prodError.message);
     else setProducts(prodData ?? []);
-    if (ingError) toast.error("Could not load ingredients", { description: ingError.message });
+    if (ingError) toast.error("Could not load ingredients", { description: friendlyDbError(ingError, 'Something went wrong. Please try again.') });
     else setIngredients(ingData ?? []);
     setLoading(false);
   }, []);
@@ -154,7 +155,7 @@ export default function RecipesPage() {
       .eq("product_id", productId);
 
     if (fetchError) {
-      toast.error("Could not load recipe", { description: fetchError.message });
+      toast.error("Could not load recipe", { description: friendlyDbError(fetchError, 'Something went wrong. Please try again.') });
       return;
     }
     setDraft(
@@ -240,13 +241,13 @@ export default function RecipesPage() {
       .delete()
       .eq("product_id", editingProduct.id);
     if (deleteError) {
-      toast.error("Could not save recipe", { description: deleteError.message });
+      toast.error("Could not save recipe", { description: friendlyDbError(deleteError, 'Something went wrong. Please try again.') });
       setSaving(false);
       return;
     }
     const { error: insertError } = await supabase.from("product_ingredients").insert(rows);
     if (insertError) {
-      toast.error("Could not save recipe", { description: insertError.message });
+      toast.error("Could not save recipe", { description: friendlyDbError(insertError, 'Something went wrong. Please try again.') });
       setSaving(false);
       return;
     }

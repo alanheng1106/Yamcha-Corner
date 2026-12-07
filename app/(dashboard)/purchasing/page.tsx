@@ -30,6 +30,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
+import { friendlyDbError } from "@/lib/friendly-errors";
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { useLanguage } from '@/components/i18n/language-provider'
 
@@ -216,10 +217,10 @@ async function loadPurchasingData(): Promise<FetchedData> {
   }
   lowStock.sort((a, b) => a.qty / Math.max(a.reorder, 1) - b.qty / Math.max(b.reorder, 1));
 
-  if (itemError) toast.error("Could not load order items", { description: itemError.message });
-  if (supError) toast.error("Could not load suppliers", { description: supError.message });
-  if (ingError) toast.error("Could not load ingredients", { description: ingError.message });
-  if (movError) toast.error("Could not load usage", { description: movError.message });
+  if (itemError) toast.error("Could not load order items", { description: friendlyDbError(itemError, 'Something went wrong. Please try again.') });
+  if (supError) toast.error("Could not load suppliers", { description: friendlyDbError(supError, 'Something went wrong. Please try again.') });
+  if (ingError) toast.error("Could not load ingredients", { description: friendlyDbError(ingError, 'Something went wrong. Please try again.') });
+  if (movError) toast.error("Could not load usage", { description: friendlyDbError(movError, 'Something went wrong. Please try again.') });
 
   return {
     orders: (ordData ?? []) as OrderRow[],
@@ -426,7 +427,7 @@ export default function PurchasingPage() {
           .from("purchase_order_items")
           .insert(itemRows);
         if (itemError) {
-          toast.error("Could not add order items", { description: itemError.message });
+          toast.error("Could not add order items", { description: friendlyDbError(itemError, 'Something went wrong. Please try again.') });
           continue;
         }
         created += 1;
@@ -500,7 +501,7 @@ export default function PurchasingPage() {
         })
         .eq("id", reviewOrder.id);
       if (updError) {
-        toast.error("Could not approve order", { description: updError.message });
+        toast.error("Could not approve order", { description: friendlyDbError(updError, 'Something went wrong. Please try again.') });
         return;
       }
       toast.success("Order approved");
@@ -530,7 +531,7 @@ export default function PurchasingPage() {
         .update(patch)
         .eq("id", order.id);
       if (error) {
-        toast.error("Could not update order", { description: error.message });
+        toast.error("Could not update order", { description: friendlyDbError(error, 'Something went wrong. Please try again.') });
         return;
       }
       done();
@@ -549,7 +550,7 @@ export default function PurchasingPage() {
         p_order_id: order.id,
       });
       if (error) {
-        toast.error("Could not receive order", { description: error.message });
+        toast.error("Could not receive order", { description: friendlyDbError(error, 'Something went wrong. Please try again.') });
         return;
       }
       toast.success(`Delivered — ${data} ingredient stock levels updated`);

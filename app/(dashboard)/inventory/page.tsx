@@ -40,6 +40,7 @@ import {
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
+import { friendlyDbError } from "@/lib/friendly-errors";
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import {
   AlertDialog,
@@ -215,9 +216,9 @@ export default function InventoryPage() {
         setRows(combined);
       }
     }
-    if (movError) toast.error("Could not load movements", { description: movError.message });
+    if (movError) toast.error("Could not load movements", { description: friendlyDbError(movError, 'Something went wrong. Please try again.') });
     else setMovements(movData ?? []);
-    if (supError) toast.error("Could not load suppliers", { description: supError.message });
+    if (supError) toast.error("Could not load suppliers", { description: friendlyDbError(supError, 'Something went wrong. Please try again.') });
     else setSuppliers(supData ?? []);
     setLoading(false);
   }, []);
@@ -311,7 +312,7 @@ export default function InventoryPage() {
               });
 
       if (rpcError) {
-        toast.error("Could not save stock change", { description: rpcError.message });
+        toast.error("Could not save stock change", { description: friendlyDbError(rpcError, 'Something went wrong. Please try again.') });
         return;
       }
 
@@ -380,7 +381,7 @@ export default function InventoryPage() {
       : await createClient().from("ingredients").insert(payload);
 
     if (saveError) {
-      toast.error("Could not save ingredient", { description: saveError.message });
+      toast.error("Could not save ingredient", { description: friendlyDbError(saveError, "Check the values and try again.") });
       setIngSaving(false);
       return;
     }
@@ -431,7 +432,7 @@ export default function InventoryPage() {
     setDeletePending(false);
     setDeleteTarget(null);
     if (deleteError) {
-      toast.error("Could not delete ingredient", { description: deleteError.message });
+      toast.error("Could not delete ingredient", { description: friendlyDbError(deleteError, "Try again in a moment.") });
       return;
     }
     toast.success("Ingredient deleted");

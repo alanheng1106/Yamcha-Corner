@@ -11,6 +11,7 @@ import { RecipeEditorSkeleton } from "@/components/table-skeleton";
 import { WasteBarChart } from "@/components/bi/waste-bar-chart";
 import { WasteTrendChart } from "@/components/bi/waste-daily-chart";
 import { toast } from "sonner";
+import { friendlyDbError } from "@/lib/friendly-errors";
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { useLanguage } from '@/components/i18n/language-provider'
 
@@ -249,9 +250,9 @@ export default function WastePredictionPage() {
       client.from("ingredients").select("id, name, unit, cost_per_unit").order("name"),
       client.from("products").select("id, name, selling_price").order("name"),
     ]);
-    if (ingError) toast.error("Could not load ingredients", { description: ingError.message });
+    if (ingError) toast.error("Could not load ingredients", { description: friendlyDbError(ingError, 'Something went wrong. Please try again.') });
     else setIngredients(ingData ?? []);
-    if (prodError) toast.error("Could not load products", { description: prodError.message });
+    if (prodError) toast.error("Could not load products", { description: friendlyDbError(prodError, 'Something went wrong. Please try again.') });
     else setProducts(prodData ?? []);
     setLoading(false);
   }, []);

@@ -5,6 +5,7 @@ import { PlusIcon, Trash2Icon } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
 import { ms as msLocale } from 'date-fns/locale'
 import { toast } from 'sonner'
+import { friendlyDbError } from '@/lib/friendly-errors'
 import { cn } from 'cn'
 import { createClient } from '@/lib/supabase/client'
 import { useChat, type ChatConversation } from '@/hooks/use-chat'
@@ -38,7 +39,7 @@ export default function ChatPage() {
       .order('updated_at', { ascending: false })
       .limit(50)
     if (error) {
-      toast.error(t('chat.couldNotLoadHistory'), { description: error.message })
+      toast.error(t('chat.couldNotLoadHistory'), { description: friendlyDbError(error, 'Something went wrong. Please try again.') })
       setConversations([])
       return
     }
@@ -55,7 +56,7 @@ export default function ChatPage() {
       .delete()
       .eq('id', id)
     if (error) {
-      toast.error(t('chat.couldNotDelete'), { description: error.message })
+      toast.error(t('chat.couldNotDelete'), { description: friendlyDbError(error, 'Something went wrong. Please try again.') })
       return
     }
     setConversations((prev) => prev?.filter((c) => c.id !== id) ?? null)

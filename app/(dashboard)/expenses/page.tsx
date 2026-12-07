@@ -68,6 +68,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
+import { friendlyDbError } from "@/lib/friendly-errors";
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { useLanguage } from '@/components/i18n/language-provider'
 
@@ -530,7 +531,7 @@ export default function ExpensesPage() {
     });
     if (rpcError) {
       if (manual) {
-        toast.error("Could not generate recurring expenses", { description: rpcError.message });
+        toast.error("Could not generate recurring expenses", { description: friendlyDbError(rpcError, 'Something went wrong. Please try again.') });
       }
       return 0;
     }
@@ -619,7 +620,7 @@ export default function ExpensesPage() {
             .eq("id", (expenseDialog as ExpenseRow).id);
 
       if (saveError) {
-        toast.error("Could not save expense", { description: saveError.message });
+        toast.error("Could not save expense", { description: friendlyDbError(saveError, 'Something went wrong. Please try again.') });
         return;
       }
       toast.success(isNew ? "Expense added" : "Expense updated");
@@ -627,7 +628,7 @@ export default function ExpensesPage() {
       void fetchData();
     } catch (err) {
       toast.error("Could not save expense", {
-        description: err instanceof Error ? err.message : "Unknown error",
+        description: err instanceof Error ? friendlyDbError({ message: err.message }, 'Something went wrong. Please try again.') : 'Something went wrong. Please try again.',
       });
     } finally {
       setSaving(false);
@@ -640,7 +641,7 @@ export default function ExpensesPage() {
       const client = createClient();
       const { error: deleteError } = await client.from("expenses").delete().eq("id", row.id);
       if (deleteError) {
-        toast.error("Could not delete expense", { description: deleteError.message });
+        toast.error("Could not delete expense", { description: friendlyDbError(deleteError, 'Something went wrong. Please try again.') });
         return;
       }
       toast.success("Expense deleted");
@@ -706,7 +707,7 @@ export default function ExpensesPage() {
             .eq("id", (recurringDialog as { mode: "edit"; row: RecurringRow }).row.id);
 
       if (saveError) {
-        toast.error("Could not save template", { description: saveError.message });
+        toast.error("Could not save template", { description: friendlyDbError(saveError, 'Something went wrong. Please try again.') });
         return;
       }
       toast.success(isCreate ? "Recurring template created" : "Recurring template updated");
@@ -714,7 +715,7 @@ export default function ExpensesPage() {
       void fetchData();
     } catch (err) {
       toast.error("Could not save template", {
-        description: err instanceof Error ? err.message : "Unknown error",
+        description: err instanceof Error ? friendlyDbError({ message: err.message }, 'Something went wrong. Please try again.') : 'Something went wrong. Please try again.',
       });
     } finally {
       setRSaving(false);
@@ -728,7 +729,7 @@ export default function ExpensesPage() {
       .update({ is_active: !row.is_active })
       .eq("id", row.id);
     if (updateError) {
-      toast.error("Could not update template", { description: updateError.message });
+      toast.error("Could not update template", { description: friendlyDbError(updateError, 'Something went wrong. Please try again.') });
       return;
     }
     toast.success(row.is_active ? "Template paused" : "Template resumed");
@@ -742,7 +743,7 @@ export default function ExpensesPage() {
       .delete()
       .eq("id", row.id);
     if (deleteError) {
-      toast.error("Could not delete template", { description: deleteError.message });
+      toast.error("Could not delete template", { description: friendlyDbError(deleteError, 'Something went wrong. Please try again.') });
       return;
     }
     toast.success("Template deleted");
