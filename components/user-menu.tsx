@@ -7,7 +7,6 @@ import {
   CheckIcon,
   ChevronsUpDownIcon,
   LanguagesIcon,
-  LogOutIcon,
   MoonIcon,
   SunIcon,
 } from 'lucide-react'
@@ -30,7 +29,6 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from '@/components/ui/sidebar'
-import { signOut } from '@/app/actions'
 import { setLocale } from '@/app/actions/locale'
 import { useLanguage } from '@/components/i18n/language-provider'
 import { LOCALES, LOCALE_LABELS, type Locale } from '@/lib/i18n/locales'
@@ -52,12 +50,6 @@ export function UserMenu({ user }: { user: AppUser }) {
     .toUpperCase()
 
   const isDark = resolvedTheme === 'dark'
-
-  function handleSignOut() {
-    startTransition(async () => {
-      await signOut()
-    })
-  }
 
   function handleSetLocale(next: Locale) {
     startTransition(async () => {
@@ -149,11 +141,6 @@ export function UserMenu({ user }: { user: AppUser }) {
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
             </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive" onClick={handleSignOut}>
-              <LogOutIcon />
-              {isPending ? t('user.signingOut') : t('user.logOut')}
-            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>

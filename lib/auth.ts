@@ -18,7 +18,9 @@ export const getCurrentUser = cache(async (): Promise<AppUser> => {
 
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) {
-    redirect('/login')
+    // The proxy auto-signs visitors in as the demo user, so this only
+    // triggers if Supabase is unreachable or the demo account is missing.
+    redirect('/dashboard')
   }
 
   const { data: profile } = await supabase

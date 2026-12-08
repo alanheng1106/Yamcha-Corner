@@ -24,9 +24,9 @@ import { buildChatTools, findChatTool } from '@/lib/ai/tools'
 //   { type: 'error', message }     — degraded but stream stays open
 //   { type: 'done' }               — stream finished
 //
-// Auth: Supabase session cookie (the proxy refreshes it before the
-// route runs). getCurrentUser() is not used because it redirects to
-// /login on missing sessions — a route handler must answer 401 itself.
+// Auth: Supabase session cookie (the proxy auto-signs visitors in as the
+// demo user before this route runs). The route still answers 401 itself as
+// a safety net if the session is somehow missing.
 
 const MAX_TOOL_ROUNDS = 5
 const MAX_INPUT_MESSAGES = 40
